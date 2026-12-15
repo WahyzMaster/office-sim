@@ -106,6 +106,7 @@ export async function main(binUrl) {
   let args;
   try {
     args = parseArgs(argv);
+    if (args.fleetConfig && args.demo) throw Error('--fleet-config cannot be combined with --demo');
   } catch (err) {
     process.stderr.write(`office-sim: ${err.message}\n\n${USAGE}`);
     process.exit(2);

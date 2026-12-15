@@ -16,6 +16,8 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ### Added
 
+- Added opt-in [Fleet mode](docs/FLEET.md) for viewing live agents, waits, projects, tool activity and token estimates across Tailscale machines. The default office stays local.
+
 - Antigravity 2.x tool mappings (`search_marketplace`, `list_plugin_accounts`, `enter_plan_mode`, `exit_plan_mode`, `swarm`) and generalized `_rooms` patching in `src/adapters/antigravity/` (`docs/CONTRACT.md` §4.8, `docs/ADAPTERS.md` §5.3/§6.2).
 - Shared pure DOM invariant auditor (`src/flywheel/dom-audit.mjs`), wired live flywheel Tier A runbooks (`src/server.mjs`), anti-Goodhart RSI ratchet CLI (`scripts/flywheel/rsi-eval.mjs`), L2 lesson (`docs/lessons/L-rsi-dom-ratchet.md`), and five-module decomposition keeping modified modules well below the 500-line ceiling.
 

@@ -82,6 +82,7 @@ export function renderFloorNav(hud, office) {
     b.setAttribute('aria-pressed', String(!office.overview && f.index === office.focusIndex));
   }
   renderFloorStats(hud, office);
+  nav.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({block:'nearest', inline:'nearest'});
   if (focused != null) nav.querySelector(`[data-i="${focused}"]`)?.focus();
 }
 
@@ -130,7 +131,9 @@ export function renderInspector(hud, a, office) {
   box.hidden = false;
   box.querySelector('.dot').style.background = a.color;
   box.querySelector('h2').textContent = a.name;
-  const mode = a.path.length ? t.mode.moving : a.mode === 'ask' && a.current?.approval ? t.mode.approval
+  const wait = [...(a.pending?.values?.() ?? [])].find(it => it.kind === 'ask' && !it.answered);
+  box.dataset.waiting = String(!!wait);
+  const mode = wait ? (wait.approval ? t.mode.approval : t.mode.ask) : a.path.length ? t.mode.moving : a.mode === 'ask' && a.current?.approval ? t.mode.approval
     : t.mode[a.panicT > 0 ? 'panic' : a.mode] || a.mode;
   const agentText = a.agent ? agentLabel(a.agent, a.surface || (a.agent === 'grok' ? 'cli' : '')) : '-';
   const rows = [
@@ -138,7 +141,7 @@ export function renderInspector(hud, a, office) {
     ['agent', t.rows.agent, a.isSub ? `${agentText} · ${t.subBadge(a.agentType)}` : agentText],
     ['branch', t.rows.branch, a.worktree ? `${a.branch || '-'} (${t.worktreeBadge(a.worktree)})` : a.branch || '-'],
     ['status', t.rows.status, mode],
-    ['activity', t.rows.activity, a.activity],
+    ['activity', t.rows.activity, wait?.question || a.activity],
     ['queue', t.rows.queue, t.queueCount(a.queue.length)],
   ];
   const dl = box.querySelector('dl');

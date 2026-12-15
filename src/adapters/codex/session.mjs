@@ -65,9 +65,9 @@ export class CodexSession {
    *   now?: () => number }} o  id: the D2 character id 'codex-<thread uuid>'. A session_meta line of another thread
    *   (inherited context) is ignored. The Runner's Claude-only options (file, stem, subMeta, journalLabel) are ignored.
    */
-  constructor({ id, agent = CODEX_AGENT, kind = 'main', parentId = null, agentType = null, now = Date.now } = {}) {
+  constructor({ id, agent = CODEX_AGENT, kind = 'main', parentId = null, agentType = null, onHistory, now = Date.now } = {}) {
     this.agent = typeof agent === 'string' && agent !== '' ? agent : CODEX_AGENT;
-    this._opts = { id, agent: this.agent, kind, parentId, agentType, now };
+    this._opts = { id, agent: this.agent, kind, parentId, agentType, onHistory, now };
     this.core = new SessionCore(this._opts);
     const prefix = `${this.agent}-`;
     this._threadId = typeof id === 'string' && id.startsWith(prefix) && id.length > prefix.length ? id.slice(prefix.length) : null;
@@ -243,6 +243,7 @@ export class CodexSession {
 
   // Drop the state built from inherited records (only ever during the attach replay, so no event was sent from it).
   _reset() {
+    this._opts.onHistory?.reset?.();
     this._coreSkipped += this.core.skipped;
     this.core = new SessionCore(this._opts);
     this._n = freshNorm();

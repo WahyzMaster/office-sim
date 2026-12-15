@@ -302,7 +302,7 @@ body.overview .sign, body.overview .tag span { display: none; }
 #inspector header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #inspector header select.ghost { background: var(--panel-solid); padding: 4px 6px; max-width: 138px; }
 #inspector .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-#inspector h2 { flex: 1; font: 400 18px/1.1 var(--font-sign); letter-spacing: 0; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inspector h2 { flex: 1 0 85%; overflow-wrap:anywhere; font: 400 18px/1.1 var(--font-sign); letter-spacing: 0; color: var(--fg); min-width: 0; }
 #inspector dl { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 10px; margin: 10px 0; align-items: center; }
 #inspector dt { color: var(--muted); font-size: 12px; }
 #inspector dd { margin: 0; font: 400 12px/1.4 var(--font-mono); overflow-wrap: anywhere; }
@@ -357,7 +357,9 @@ body.overview .sign, body.overview .tag span { display: none; }
 @media (min-width: 721px) and (max-width: 960px) { #observe { grid-column: 2 / 4; z-index: 1; } }
 @media (max-width: 720px) {
   #hud { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto; gap: 8px; }
-  .bar { padding: 8px 10px; }
+  .bar { padding: 8px 10px; max-height:36dvh; overflow:auto; }
+  .controls { min-width:0; max-width:100%; } .controls .seg { max-width:100%; overflow-x:auto; } .seg button {flex:none}
+  #hud:has(#inspector:not([hidden])) #log {display:none}
   .brand h1 { font-size: 20px; }
   .brand p { display: none; }
   #floors { grid-column: 1; grid-row: 2; flex-direction: row; overflow-x: auto; max-height: none; }

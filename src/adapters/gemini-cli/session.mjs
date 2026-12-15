@@ -6,10 +6,10 @@ import { GEMINI_CLI_AGENT, normalizeGeminiRecord } from './records.mjs';
 
 export class GeminiCliSession {
   constructor({
-    id, agent = GEMINI_CLI_AGENT, kind = 'main', parentId = null, agentType = null, now = Date.now, facts = null,
+    id, agent = GEMINI_CLI_AGENT, kind = 'main', parentId = null, agentType = null, onHistory, now = Date.now, facts = null,
   } = {}) {
     this.agent = typeof agent === 'string' && agent !== '' ? agent : GEMINI_CLI_AGENT;
-    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, now });
+    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, onHistory, now });
     this._skipped = 0;
     this._ctx = { seq: 0, pending: new Set(), hasCwd: false };
     if (isObj(facts) && typeof facts.cwd === 'string' && facts.cwd.trim() !== '') {

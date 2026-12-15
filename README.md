@@ -13,7 +13,7 @@
 
 - Your agents from Claude Code, Codex, Grok Build and Antigravity appear side by side as characters, and each one moves between rooms as it reads, edits, runs commands and searches.
 - An agent that asks you a question or waits for plan approval walks to the review booth. It can also raise a desktop notification (opt-in), and one click on its Focus button (or the `T` key) brings its terminal to the front on macOS and Windows.
-- It runs on your machine only: the server listens on `127.0.0.1`, opens session logs read-only and sends nothing out.
+- By default it runs on your machine only: the server listens on `127.0.0.1`, opens session logs read-only and sends nothing out.
 
 <div align="center">
 <a href="https://wahyzmaster.github.io/office-sim/?lang=en#demo">
@@ -88,13 +88,17 @@ Several agents in several terminals means their state is spread over tabs: one i
 - **Streamer overlay and clips**: `?overlay=1` (or `#overlay`, or the `O` key) hides the panels and makes the canvas background transparent, or a chroma key with `?chroma=green`, `?chroma=blue` or `?chroma=ff00ff`, for OBS browser sources. The `5s Clip` button records a 5-second WebM clip (`Shift`+click saves a PNG snapshot).
 - **Korean and English**: the page starts in English unless your browser language is Korean, and the `KO / EN` button switches it at any time. Sound starts off.
 
+## Fleet over Tailscale
+
+Use [Fleet setup](docs/FLEET.md) to enroll machines with `--fleet-config <file>`. Select **Fleet** in the local office on any enrolled viewer to see live agents, waits, project names, safe tool labels and estimated input/output tokens. Stale machines stay visible and drop out of totals after ten seconds. Only a dedicated read-only summary is shared. Keep port 4747 private.
+
 ## FAQ
 
 **Does it read my code?**
 No. It reads the session logs your agents write, not your repository. Those logs do contain what the agents did, file contents and command lines included, and they pass through the server's memory while it reads them. The server keeps and sends to the page three kinds of text. Names: tool names, file names without their folders, URL host names, program names of shell commands (with the subcommand for common tools such as `git`, `npm` or `make`), branch and worktree names. Short excerpts (at most 160 characters each) of prompts, replies, the agent's thinking, questions, plan items, session titles, API error notices and the first line of a tool error. And short pieces of a tool call that say what the call is about (at most 60 characters each), for example a search pattern, a web or MCP search query, the one-line description the agent gives a command or a subagent task, a task subject, and the headers and option labels of a question. In all three, paths are cut to file names, URLs to host names, email addresses are removed, and a fixed list of secret shapes is replaced by `(secret)`: some keys that start with a well-known prefix (not every key a vendor issues; section 5 of [`docs/CONTRACT.md`](docs/CONTRACT.md) names the prefixes), JSON Web Tokens, `Bearer` credentials, the values of `Authorization` and `x-api-key` headers (a value that is one ordinary word, with no known scheme in front of it, is left), PEM private keys, and the value behind a name that ends with a word such as `password`, `secret`, `token` or `api_key`. That list is a net, not a detector. Everything else is shown as written: an excerpt is the start of the text, and a search pattern or a query is sent as the agent wrote it, so a secret of any other shape at the start of a prompt or inside a search query would show like any other text. The one full path sent is each session's project folder, described under [Privacy and security](#privacy-and-security); sections 3.1, 4 and 5 of [`docs/CONTRACT.md`](docs/CONTRACT.md) are the complete list.
 
 **Does it send anything out?**
-No. The server binds to loopback, has no telemetry and makes no request to another machine; the only HTTP request it ever makes is a health check to its own port on loopback, to see whether an Office Sim is already running there. The page loads everything from the local server, three.js included, and its content security policy names no outside host. The one exception is yours to turn on: `--cdn` lets the page fetch the experimental WebGPU renderer from `cdn.jsdelivr.net`.
+By default, no. The server binds to loopback, has no telemetry and makes no request to another machine; the only HTTP request it ever makes is a health check to its own port on loopback, to see whether an Office Sim is already running there. The page loads everything from the local server, three.js included, and its content security policy names no outside host. With explicit configuration, Fleet exchanges read-only summaries over Tailscale. Separately, `--cdn` lets the page fetch the experimental WebGPU renderer from `cdn.jsdelivr.net`.
 
 **Does it change my agent settings?**
 Not by running it: `npx office-sim` reads the agents' folders and never writes to them or to a settings file. Two explicit setup steps write, and only for Claude Code: installing the plugin (Claude Code does that itself), and `office-sim init` (or `office-sim hooks install`). Nothing is ever written to the Codex, Grok or Antigravity folders.

@@ -22,7 +22,7 @@ const FAVICON_TYPES = Object.freeze({
   '/favicon.png': 'image/png',
   '/favicon.ico': 'image/x-icon',
 });
-const DATA_ROUTES = new Set(['/events', '/state', '/config', '/api/replay', '/api/hooks/claude', '/api/focus-terminal', '/api/recap', '/api/recap/review', '/api/notify', '/api/flywheel']); // Sec-Fetch-Site 로 교차 사이트 요청을 거른다
+const DATA_ROUTES = new Set(['/api/fleet/v1', '/events', '/state', '/config', '/api/replay', '/api/hooks/claude', '/api/focus-terminal', '/api/recap', '/api/recap/review', '/api/notify', '/api/flywheel']); // Sec-Fetch-Site 로 교차 사이트 요청을 거른다
 const OBSERVE_ROUTES = new Set([...DATA_ROUTES, '/observe']); // 기록 관찰이 켜졌을 때만
 const MAX_BUFFERED = 8 * 1024 * 1024; // 느린 클라이언트는 끊고 Last-Event-ID 로 다시 붙게 한다
 
@@ -218,6 +218,7 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
     hooks, recapTracker, notifier, flywheel, setConfig, currentConfig, broadcastConfig, broadcastReplay,
   };
 
+  let fleet;
   async function route(req, res) {
     if (!hostAllowed(req)) return send(res, 403, 'forbidden');
     const raw = String(req.url ?? '/');
@@ -241,6 +242,7 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
       crossSiteBlocks += 1;
       return send(res, 403, 'cross-site request');
     }
+    if (fleet && raw === '/api/fleet/v1' && m === 'GET') return sendJson(res, 200, fleet.read());
     const handled = await handleApiRoute(req, res, { rawPath, raw, q, m, isGet }, apiCtx);
     if (handled !== false) return handled;
     if (!isGet) return send(res, 405, 'method not allowed', undefined, { allow: 'GET, HEAD' });
@@ -283,5 +285,5 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
     clients.clear();
   }
 
-  return { handler, clients, broadcastConfig, broadcastReplay, broadcastSnapshot, broadcastObserve, recapTracker, notifier, flywheel, hooks, closeAll };
+  return { setFleet: value => { fleet = value; }, handler, clients, broadcastConfig, broadcastReplay, broadcastSnapshot, broadcastObserve, recapTracker, notifier, flywheel, hooks, closeAll };
 }

@@ -52,7 +52,10 @@ function startDemo(state = 'demo') {
 const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 const benchCfg = parseBenchConfig(window.location.search, window.location.hash);
 const benchMode = benchCfg.enabled;
-if (benchMode) {
+const fleetMode = local && !benchMode && location.hash === '#fleet';
+if (fleetMode) {
+  hud.setLive(true);
+} else if (benchMode) {
   const { BenchSource } = await import('./bench.js');
   source = new BenchSource(emit, { floors: benchCfg.floors, mains: benchCfg.mains, subs: benchCfg.subs });
   hud.setLive(true);
@@ -73,7 +76,19 @@ if (benchMode) {
   source.onSnapshot = (events, msg) => {
     if (firstRun.onSnapshot(events, msg) && msg?.reset) scrubber?.onReset?.();
   };
-  source.onConfig = (msg) => { hud.applyConfig(cfg, msg); firstRun.onConfig(msg); scrubber?.applyConfig?.(msg); };
+  source.onConfig = (msg) => {
+    if (msg.fleet && !document.getElementById('open-fleet')) {
+      const btn = document.createElement('button');
+      btn.id = 'open-fleet';
+      btn.className = 'ghost';
+      const label = () => { btn.textContent = hud.lang === 'ko' ? '기기 전체' : 'Fleet'; };
+      label();
+      document.getElementById('lang-toggle').addEventListener('click', label);
+      btn.onclick = () => { location.hash = 'fleet'; location.reload(); };
+      hud.el.source.after(btn);
+    }
+    hud.applyConfig(cfg, msg); firstRun.onConfig(msg); scrubber?.applyConfig?.(msg);
+  };
   source.onReplay = (msg) => { hud.setReplay(msg); scrubber?.applyReplay?.(msg); };
   const wantObserve = new URLSearchParams(window.location.search).has('observe') || window.location.hash === '#observe';
   source.onObserve = (msg) => { if (wantObserve || msg?.running) hud.observe.apply(msg); }; // 기록 관찰 상태(?observe=1 또는 실행 중일 때만 표시)
@@ -94,16 +109,18 @@ installStaticText({ hud });
 // 데모 모드(호스팅 페이지, #demo, 서버 없음)에서는 /api/notify, /api/flywheel, /api/recap/review, /api/focus-terminal 을
 // 부르지 않는다: 부를 서버가 없다
 const isLive = () => source instanceof LiveSource;
-installShareControls({ stage, hud });
-const extras = installAgentExtras({ stage, office, hud, THREE, isLive });
-installSystemNotifications({ office, hud, isLive });
-// 사람의 답을 기다리는 캐릭터 수: 탭 제목과 위 막대의 칩 (contract 9.5). 겹친 데모의 캐릭터는 세지 않는다
+if (!fleetMode) {
+  installShareControls({ stage, hud });
+  const extras = installAgentExtras({ stage, office, hud, THREE, isLive });
+  installSystemNotifications({ office, hud, isLive });
+  installFlywheelPanel({ hud, source, isLive, labs });
+  installSimMotives({ office, hud, extras, THREE });
+  const overlays = installSimOverlays({ office, hud, extras, THREE, labs });
+  const flywheelViz = installSimFlywheelViz({ office, hud, source, overlays, THREE, isLive, labs });
+  installSimAdvisor({ office, hud, extras, overlays, flywheelViz });
+}
 const needsYou = installNeedsYou({ office, hud });
-installFlywheelPanel({ hud, source, isLive, labs });
-installSimMotives({ office, hud, extras, THREE });
-const overlays = installSimOverlays({ office, hud, extras, THREE, labs });
-const flywheelViz = installSimFlywheelViz({ office, hud, source, overlays, THREE, isLive, labs });
-installSimAdvisor({ office, hud, extras, overlays, flywheelViz });
+if (fleetMode) (await import('./fleet.js')).installFleet(office, hud);
 
 let down = null;
 const canvas = stage.renderer.domElement;

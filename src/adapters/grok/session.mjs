@@ -37,9 +37,9 @@ export class GrokSession {
    *   not that uuid are skipped (R10 analog). The Runner's Claude-only options (file, stem, subMeta, journalLabel) are
    *   accepted and ignored.
    */
-  constructor({ id, agent = GROK_AGENT, kind = 'main', parentId = null, agentType = null, facts = null, now = Date.now } = {}) {
+  constructor({ id, agent = GROK_AGENT, kind = 'main', parentId = null, agentType = null, facts = null, onHistory, now = Date.now } = {}) {
     this.agent = typeof agent === 'string' && agent !== '' ? agent : GROK_AGENT;
-    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, now });
+    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, onHistory, now });
     this.surface = isObj(facts) && typeof facts.surface === 'string' ? facts.surface : null;
     if (isObj(facts) && (facts.cwd || facts.title || facts.branch)) {
       this.core.setInfo({ cwd: facts.cwd, title: facts.title, branch: facts.branch });

@@ -70,10 +70,10 @@ export class AntigravitySession {
    *   other options (file, stem, subMeta, journalLabel) are accepted and ignored.
    */
   constructor({
-    id, agent = ANTIGRAVITY_AGENT, kind = 'main', parentId = null, agentType = null, now = Date.now, facts = null,
+    id, agent = ANTIGRAVITY_AGENT, kind = 'main', parentId = null, agentType = null, onHistory, now = Date.now, facts = null,
   } = {}) {
     this.agent = typeof agent === 'string' && agent !== '' ? agent : ANTIGRAVITY_AGENT;
-    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, now });
+    this.core = new SessionCore({ id, agent: this.agent, kind, parentId, agentType, onHistory, now });
     this._now = typeof now === 'function' ? now : Date.now;
     const prefix = `${this.agent}-`;
     const sid = typeof id === 'string' ? id : '';

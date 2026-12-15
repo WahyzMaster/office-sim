@@ -29,9 +29,10 @@ export const claudeSurfaceOf = (ep) => (typeof ep === 'string' && Object.hasOwn(
 
 export class SessionState {
   constructor({
-    id, file = null, kind = 'main', stem = null, parentId = null, agentType = null, now = Date.now,
+    id, file = null, kind = 'main', stem = null, parentId = null, agentType = null, onHistory, now = Date.now,
     subMeta = null, journalLabel = null, fileTitle = null, parentProject = null, agent = CLAUDE_CODE_AGENT,
   } = {}) {
+    this.onHistory = onHistory;
     this.id = id;
     this.agent = agent; // session.agent (4.0.1): the adapter id, 'claude-code' unless the Runner says otherwise
     this.file = file;
@@ -78,6 +79,7 @@ export class SessionState {
   /** Apply one parsed record. Returns events (empty in replay mode); state is identical in both. */
   apply(rec, { replay = false } = {}) {
     const out = this._collect(() => this._apply(rec, replay));
+    if (replay && this.onHistory) out.forEach(this.onHistory);
     return replay ? [] : out;
   }
 

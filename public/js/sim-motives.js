@@ -95,6 +95,7 @@ const SOP_NEXT_MAP = Object.freeze({
 });
 
 const STYLE_CSS = `
+#inspector[data-waiting="true"] .sim-insp-card { display:none; }
 .sim-insp-card { margin-top: 6px; padding: 7px 9px; border-radius: 9px; background: var(--muted-bg); border: 1px solid var(--line); color: var(--fg); display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .sim-queue-row { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
 .sim-q-chip { padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-solid); color: var(--fg); white-space: nowrap; font-size: 11px; }
