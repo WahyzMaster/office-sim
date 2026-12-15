@@ -158,7 +158,7 @@ export function projector(config, store, hooks, ready = () => true) {
       if (!row) continue;
       if (e.type === 'tool_start') {
         row.open++;
-        if (e.tool === 'ExitPlanMode') row.wait = 'plan';
+        if (e.tool === 'ExitPlanMode' || (row.agent === 'grok' && e.tool === 'exit_plan_mode')) row.wait = 'plan';
         else if (e.tool === 'AskUserQuestion' || e.room === 'desk') row.wait = 'question';
       }
       if (e.type === 'tool_wait' && e.waiting) row.wait = 'permission';

@@ -219,7 +219,7 @@ export class SystemNotifier {
     this.nativeOk = null;
     this.onNativeStatus = onNativeStatus;
     this.sessions = new Map(); // sessionId -> { name, projectLabel, agent, isSubagent, turnNotified, lastByCat, lastApiErrorAt }
-    this.openTools = new Map(); // `${sessionId}|${toolUseId}` -> { tool, summary }
+    this.openTools = new Map(); // `${sessionId}|${toolUseId}` -> { tool, summary, asked }
     this.sentCount = 0;
   }
 
@@ -301,14 +301,18 @@ export class SystemNotifier {
 
     let candidate = null;
     const subtitle = s.projectLabel ? `${s.name} · ${s.projectLabel}` : s.name;
+    const key = typeof ev.toolUseId === 'string' && ev.toolUseId ? `${sid}|${ev.toolUseId}` : null;
+    let cached = key && this.openTools.get(key);
 
     if (ev.type === 'tool_start') {
       s.turnNotified = false;
-      if (typeof ev.toolUseId === 'string' && ev.toolUseId) {
-        this.openTools.set(`${sid}|${ev.toolUseId}`, {
+      if (key && !cached) {
+        cached = {
           tool: sanitizeNotifyText(ev.tool || 'tool', 40),
           summary: sanitizeNotifyText(ev.summary || '', 120),
-        });
+          asked: false,
+        };
+        this.openTools.set(key, cached);
       }
       if (isBlockingAskToolStart(ev)) {
         const detail = sanitizeNotifyText(ev.question || ev.summary || ev.tool || 'Waiting for your input', 140);
@@ -322,8 +326,10 @@ export class SystemNotifier {
         };
       }
     } else if (ev.type === 'tool_wait') {
-      if (ev.waiting === false) return null;
-      const cached = typeof ev.toolUseId === 'string' ? this.openTools.get(`${sid}|${ev.toolUseId}`) : null;
+      if (ev.waiting === false) {
+        if (cached) cached.asked = false;
+        return null;
+      }
       const detail = sanitizeNotifyText(
         ev.question || ev.summary || cached?.summary || cached?.tool || ev.tool || 'Command awaiting approval',
         140,
@@ -347,8 +353,7 @@ export class SystemNotifier {
         sound: 'Submarine',
       };
     } else if (ev.type === 'tool_end') {
-      const cached = typeof ev.toolUseId === 'string' ? this.openTools.get(`${sid}|${ev.toolUseId}`) : null;
-      if (typeof ev.toolUseId === 'string') this.openTools.delete(`${sid}|${ev.toolUseId}`);
+      if (key) this.openTools.delete(key);
       if (ev.ok === false) {
         const label = ev.errorKind === 'denied' ? 'Tool Denied' : 'Tool Failed';
         const detail = sanitizeNotifyText(
@@ -412,12 +417,18 @@ export class SystemNotifier {
       }
     }
 
-    if (!candidate || !live) return null;
-    if (!this.enabled || !this.categories.has(candidate.category)) return null;
+    if (!candidate) return null;
+    // Deduplicate open requests by tool. A session-wide timer can hide a second approval.
+    const request = candidate.category === 'ask' && cached;
+    if (request) {
+      if (request.asked) return null;
+      request.asked = true;
+    }
+    if (!live || !this.enabled || !this.categories.has(candidate.category)) return null;
 
     const nowMs = this.now();
     const lastAt = s.lastByCat.get(candidate.category) ?? -Infinity;
-    if (nowMs - lastAt < this.cooldownMs) return null;
+    if (!request && nowMs - lastAt < this.cooldownMs) return null;
     s.lastByCat.set(candidate.category, nowMs);
     this.sentCount += 1;
 
