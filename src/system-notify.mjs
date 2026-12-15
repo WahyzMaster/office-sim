@@ -3,18 +3,11 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { publicSessionId } from './session-identity.mjs';
+import { isBlockingAskToolStart } from '../public/js/blocking-ask.js';
+export { ASK_TOOLS, isBlockingAskToolStart } from '../public/js/blocking-ask.js';
 
 export const NOTIFY_CATEGORIES = Object.freeze(['ask', 'error', 'done', 'tool_error']);
 export const DEFAULT_NOTIFY_CATEGORIES = Object.freeze(['ask', 'error', 'done']);
-
-export const ASK_TOOLS = new Set([
-  'AskUserQuestion',
-  'ExitPlanMode',
-  'ask_user_question',
-  'exit_plan_mode',
-  'request_user_input',
-  'ask_question',
-]);
 
 export const DONE_REASONS = new Set(['end_turn', 'wrap_up', 'stop_hook']);
 
@@ -120,12 +113,6 @@ export function parseNotifyArg(raw) {
     if (!categories.includes(p)) categories.push(p);
   }
   return { enabled: true, categories };
-}
-
-export function isBlockingAskToolStart(ev) {
-  if (!ev || ev.type !== 'tool_start') return false;
-  if (ev.tool === 'request_user_input_async') return false;
-  return Boolean(ev.room === 'desk' || ev.question || (typeof ev.tool === 'string' && ASK_TOOLS.has(ev.tool)));
 }
 
 export function dispatchNativeNotification(payload, {

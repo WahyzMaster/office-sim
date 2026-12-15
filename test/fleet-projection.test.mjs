@@ -15,6 +15,18 @@ test('Fleet distinguishes Grok plan approval from ordinary questions', () => {
   }
 });
 
+test('Fleet ignores nonblocking plan exits and asynchronous input requests', () => {
+  const events = [
+    { type: 'session', sessionId: 'a', agent: 'antigravity' },
+    { type: 'tool_start', sessionId: 'a', toolUseId: 'x', tool: 'exit_plan_mode', room: 'meeting' },
+    { type: 'session', sessionId: 'b', agent: 'codex' },
+    { type: 'tool_start', sessionId: 'b', toolUseId: 'y', tool: 'request_user_input_async', room: 'desk', question: 'Q' },
+  ];
+  const store = { snapshot: () => ({ events }), subscribe() {} };
+  const project = projector({ id: 'one' }, store, { decorate: x => x });
+  assert.deepEqual(project().sessions.map(s => s.wait), [null, null]);
+});
+
 test('fleet keeps safe basenames and approval state without exposing transcript data', () => {
   const events = [
     { type: 'session', sessionId: 'private', agent: 'codex', title: 'private', project: 'C:\\private\\client' },

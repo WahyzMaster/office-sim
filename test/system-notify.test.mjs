@@ -113,6 +113,16 @@ describe('System Notifications — Zero-Injection Native Dispatch (macOS & Windo
 });
 
 describe('System Notifications — Decision 2 Anti-Noise Rules & Event Classification', () => {
+  it('ignores Antigravity leaving plan mode and still alerts on a Grok plan proposal', () => {
+    const notifier = new SystemNotifier({ enabled: true, platform: 'linux' });
+    const exit = { type: 'tool_start', sessionId: SID_MAIN, tool: 'exit_plan_mode', room: 'meeting' };
+    const proposal = { ...exit, room: 'desk', question: 'Review plan?' };
+    assert.equal(notifier.observeEvent(exit), null);
+    assert.equal(classifyBrowserNotifyEvent(exit), null);
+    assert.equal(notifier.observeEvent(proposal)?.category, 'ask');
+    assert.equal(classifyBrowserNotifyEvent(proposal)?.category, 'ask');
+  });
+
   it('alerts once per open approval even for two tools in the same second', () => {
     let clock = 0;
     const notifier = new SystemNotifier({ enabled: true, platform: 'linux', now: () => clock });
