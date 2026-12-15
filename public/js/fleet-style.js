@@ -1,17 +1,27 @@
 // The fleet roster occupies the log column. Keep the scene usable on narrow screens.
 export const fleetStyle = `
-.fleet .controls > :is(#source,#tail,#speed,#llm-filter,#sound-toggle,#capture-clip,#toggle-overlay,#toggle-legend,#toggle-log,.interval:not([for="room-theme"])),
-.fleet :is(#legend,#log,#inspector,#observe) {display:none!important}
+.fleet .controls > :is(#source,#tail,#speed,#llm-filter,label[for="interval"]),
+.fleet #observe, .fleet:has(#log:not([hidden])) #fleet-panel,
+.fleet:has(#inspector:not([hidden])) :is(#log,#fleet-panel) {display:none!important}
+.fleet :is(button,select,#log-list li):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.fleet #inspector dd {overflow-wrap:anywhere}
 .fleet .controls {min-width:0;max-width:100%}
 .fleet .controls :is(button,select) {min-height:36px;max-width:100%;font: 500 13px var(--font-ui);cursor:pointer}
-.fleet button:not(#needs-you), .fleet .controls select {color:var(--fg);background:var(--panel-solid);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.fleet #fleet-panel button, .fleet .controls select {color:var(--fg);background:var(--panel-solid);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 #hud.fleet #fleet-toggle, #hud.fleet #fleet-panel button[aria-pressed=true] {background:var(--accent);color:var(--accent-ink)}
 .fleet .fleet-status {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .fleet #sub {display:block}
+.fleet #inspector {grid-column:3;grid-row:2/4;width:min(360px,35vw);align-self:start}
+.fleet #inspector[data-waiting=true] dd[data-row=activity] {background:var(--ask);color:var(--ask-ink);padding:6px}
+.fleet #fleet-panel button[data-waiting=true]:not([aria-pressed=true]) {background:var(--ask);color:var(--ask-ink)}
+.fleet .controls[data-more=collapsed] :is(#capture-clip,#toggle-overlay) {display:none}
+.fleet .bar {max-height:36dvh;overflow:auto}
+.fleet #fleet-panel .machine-chip {font-size:12px}
+.fleet .fl .ag .machine-chip {font-size:11px}
 .fleet #fleet-panel {grid-column:3;grid-row:2/4;align-self:start;max-height:100%;overflow:auto;width:min(350px,34vw);padding:16px;box-sizing:border-box;font-size:14px;line-height:1.5;background:var(--panel-solid);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;overscroll-behavior:contain}
 #fleet-panel h2 {font:600 18px/1.4 var(--font-ui);letter-spacing:0;color:var(--fg)}
 #fleet-panel p {text-wrap:pretty;margin:6px 0 12px}
-#fleet-panel p:nth-of-type(2) {padding:10px;background:var(--ask);color:var(--ask-ink);border-radius:8px}
+
 #fleet-panel div {display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 #fleet-panel div+div {margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 #fleet-panel button {text-align:left;cursor:pointer;font:inherit;min-height:44px;overflow-wrap:anywhere}
@@ -25,7 +35,7 @@ body:has(#hud.fleet) #replay-scrubber {display:none!important}
 .machine-chip[data-color=amber] {background:#924700}
 #fleet-panel .machine-chip {margin-right:6px}
 .fleet .fl .ag[data-chips] {display:flex;gap:3px;flex-wrap:wrap;white-space:normal}
-.fleet .fl .ag .machine-chip {font-size:10px;padding:1px 3px}
+.fleet .fl .ag .machine-chip {padding:1px 3px}
 .tag:has(.machine-chip) {padding-left:3px;border-radius:7px;gap:4px}
 .tag:has(.machine-chip) :is(i,b), .tag.compact:not(:hover,:focus) span {display:none}
 @media(max-width:720px){
@@ -33,6 +43,10 @@ body:has(#hud.fleet) .sign, .tag:has(.machine-chip) span {display:none}
 .fleet .fl:not(.all) {min-width:175px}
 .fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:41dvh;padding:12px}
 .fleet .controls :is(button,select) {min-height:44px}
-.fleet .bar {max-height:35dvh;overflow:auto}
+.fleet .bar {max-height:33dvh;overflow:auto}
+#hud.fleet #inspector {grid-column:1;grid-row:4;width:100%;max-height:40dvh}
+#hud.fleet:has(#legend:not([hidden])) :is(#inspector,#fleet-panel,#log) {display:none!important}
+.fleet .controls[data-more=collapsed] :is(#room-theme,#color-theme,#sound-toggle,#notify-toggle,#toggle-legend,#toggle-log,#pip-open,label[for=room-theme]) {display:none}
+.fleet #legend {max-height:42dvh}
 .fleet #floors {max-height:12dvh}
 }`;

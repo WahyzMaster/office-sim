@@ -141,11 +141,21 @@ export function installSystemNotifications({
   isLive = () => true,
 } = {}) {
   const storage = win?.localStorage ?? null;
-  let enabled = readStoredNotify(storage);
+  const summary = hud?.fleet;
+  let enabled = summary ? false : readStoredNotify(storage);
   let serverSupported = false;
   let serverEnabled = false;
   const turnNotifiedBySid = new Set();
   const lastNotifyAt = new Map();
+  const pending = new Map();
+  function clearMissing(rows) {
+    for (const [sid, notification] of pending) {
+      if (enabled && rows.get(sid)?.wait) continue;
+      notification.close?.();
+      pending.delete(sid);
+      lastNotifyAt.delete(sid + ':ask');
+    }
+  }
 
   let btn = doc?.getElementById?.('notify-toggle') ?? null;
   if (!btn && doc) {
@@ -165,13 +175,13 @@ export function installSystemNotifications({
     if (!btn) return;
     const t = notifyText(hud?.lang);
     btn.textContent = enabled ? t.btnOn : t.btnOff;
-    btn.title = t.btnTitle;
+    btn.title = summary ? (hud.lang === 'ko' ? '이 탭에서 새 응답 대기 브라우저 알림' : 'Browser alerts for new waits in this tab') : t.btnTitle;
     btn.setAttribute('aria-pressed', String(enabled));
-    btn.setAttribute('aria-label', t.btnTitle);
+    btn.setAttribute('aria-label', btn.title);
   }
 
   async function syncToServer({ test = false } = {}) {
-    if (!isLive() || typeof fetchFn !== 'function') return;
+    if (summary || !isLive() || typeof fetchFn !== 'function') return;
     try {
       const res = await fetchFn('/api/notify', {
         method: 'POST',
@@ -189,7 +199,7 @@ export function installSystemNotifications({
   }
 
   async function initFromServer() {
-    if (!isLive() || typeof fetchFn !== 'function') return;
+    if (summary || !isLive() || typeof fetchFn !== 'function') return;
     try {
       const res = await fetchFn('/api/notify');
       if (!res?.ok) return;
@@ -210,7 +220,8 @@ export function installSystemNotifications({
 
   function toggleNotify() {
     enabled = !enabled;
-    writeStoredNotify(storage, enabled);
+    if (summary && !enabled) clearMissing(summary.rows);
+    if (!summary) writeStoredNotify(storage, enabled);
     renderButton();
     if (enabled && win?.Notification && win.Notification.permission === 'default') {
       try {
@@ -237,60 +248,63 @@ export function installSystemNotifications({
     }
   });
 
-  if (office && typeof office.onEvent === 'function') {
-    const origOnEvent = office.onEvent.bind(office);
-    office.onEvent = (ev) => {
-      origOnEvent(ev);
-      if (!ev || ev.replay || ev.demo) return;
-      const sid = ev.sessionId;
-      if (ev.type === 'user' || ev.type === 'prompt' || ev.type === 'thinking' || ev.type === 'say' || ev.type === 'tool_start') {
-        if (sid) turnNotifiedBySid.delete(sid);
-      }
-      const permission = win?.Notification?.permission ?? 'default';
-      if (!shouldDispatchBrowserNotification({
-        enabled,
-        permission,
-        docHidden: Boolean(doc?.hidden),
-        serverNativeSupported: serverSupported,
-        serverNativeEnabled: serverEnabled,
-      })) {
-        return;
-      }
-      const agent = sid ? office.agents?.get?.(sid) : null;
-      const item = classifyBrowserNotifyEvent(ev, agent, hud?.lang);
-      if (!item) return;
-      if (item.category === 'done' && sid) {
-        if (turnNotifiedBySid.has(sid)) return;
-        turnNotifiedBySid.add(sid);
-      }
-      const key = `${sid || 'global'}:${item.category}`;
-      const now = Date.now();
-      if (now - (lastNotifyAt.get(key) ?? -Infinity) < 4000) return;
-      lastNotifyAt.set(key, now);
+  function dispatch(ev) {
+    if (!ev || ev.replay || ev.demo) return;
+    const sid = ev.sessionId;
+    if (ev.type === 'user' || ev.type === 'prompt' || ev.type === 'thinking' || ev.type === 'say' || ev.type === 'tool_start') {
+      if (sid) turnNotifiedBySid.delete(sid);
+    }
+    const permission = win?.Notification?.permission ?? 'default';
+    if (!shouldDispatchBrowserNotification({
+      enabled,
+      permission,
+      docHidden: Boolean(doc?.hidden),
+      serverNativeSupported: serverSupported,
+      serverNativeEnabled: serverEnabled,
+    })) {
+      return;
+    }
+    const agent = sid ? office.agents?.get?.(sid) : null;
+    const item = classifyBrowserNotifyEvent(ev, summary ? null : agent, hud?.lang);
+    if (!item) return;
+    if (item.category === 'done' && sid) {
+      if (turnNotifiedBySid.has(sid)) return;
+      turnNotifiedBySid.add(sid);
+    }
+    const key = `${sid || 'global'}:${item.category}`;
+    const now = Date.now();
+    if (now - (lastNotifyAt.get(key) ?? -Infinity) < 4000) return;
+    lastNotifyAt.set(key, now);
 
-      try {
-        const n = new win.Notification(item.title, {
-          body: item.body,
-          tag: `office-sim-${sid || 'agent'}-${item.category}`,
-        });
-        n.onclick = () => {
-          win?.focus?.();
-          if (agent) {
-            if (agent.floor?.index !== office.focusIndex || office.overview) office.focus?.(agent.floor.index);
-            office.select?.(agent, { focusPan: true });
-          }
-          if (sid && isLive() && typeof fetchFn === 'function') {
-            fetchFn('/api/focus-terminal', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ sessionId: sid }),
-            })?.catch?.(() => {});
-          }
-        };
-      } catch {
-        // Ignore browser notification errors
-      }
-    };
+    try {
+      const n = new win.Notification(summary ? 'Office Sim' : item.title, {
+        body: item.body,
+        tag: `office-sim-${sid || 'agent'}-${item.category}`,
+      });
+      if (summary) pending.set(sid, n);
+      n.onclick = () => {
+        if (summary && (pending.get(sid) !== n || !summary.rows.get(sid)?.wait || office.agents.get(sid) !== agent)) return;
+        win?.focus?.();
+        if (agent) {
+          if (agent.floor?.index !== office.focusIndex || office.overview) office.focus?.(agent.floor.index);
+          office.select?.(agent, { focusPan: true });
+        }
+        if (!summary && sid && isLive() && typeof fetchFn === 'function') {
+          fetchFn('/api/focus-terminal', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sessionId: sid }),
+          })?.catch?.(() => {});
+        }
+      };
+    } catch {
+      // Ignore browser notification errors
+    }
+  }
+
+  if (!summary && office?.onEvent) {
+    const original = office.onEvent.bind(office);
+    office.onEvent = ev => { original(ev); dispatch(ev); };
   }
 
   renderButton();
@@ -298,7 +312,7 @@ export function installSystemNotifications({
 
   return {
     get enabled() { return enabled; },
-    toggleNotify,
+    dispatch, clearMissing, toggleNotify,
     renderButton,
     syncToServer,
   };

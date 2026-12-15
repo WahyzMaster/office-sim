@@ -178,6 +178,7 @@ export function installSimOverlays({
   win = globalThis.window,
   labs = true,
 } = {}) {
+  const modes = hud?.fleet ? OVERLAY_MODES.filter(m => m !== 'flywheel') : OVERLAY_MODES;
   let activeMode = 'normal';
   let moreOpen = false;
   const rciCounts = { r: 4, c: 5, i: 3 };
@@ -243,7 +244,7 @@ export function installSimOverlays({
     }
     const rciTxt = doc.createElement('span');
     rciBox.append(bars, rciTxt);
-    pill.appendChild(rciBox);
+    if (!hud?.fleet) pill.appendChild(rciBox);
 
     const lensTag = doc.createElement('span');
     pill.appendChild(lensTag);
@@ -251,7 +252,7 @@ export function installSimOverlays({
     const select = doc.createElement('select');
     select.id = 'sim-lens-select';
     const optNodes = {};
-    for (const mode of OVERLAY_MODES) {
+    for (const mode of modes) {
       const opt = doc.createElement('option');
       opt.value = mode;
       select.appendChild(opt);
@@ -287,19 +288,19 @@ export function installSimOverlays({
       refs.renderedLang = lang;
       refs.lensTag.textContent = t.lensLabel;
       refs.select.setAttribute('aria-label', t.lensLabel);
-      for (const mode of OVERLAY_MODES) {
+      for (const mode of modes) {
         if (refs.optNodes[mode]) refs.optNodes[mode].textContent = t.modes[mode];
       }
       if (moreBtn) {
         moreBtn.textContent = t.moreBtn;
-        moreBtn.title = labs ? t.moreTitleLabs : t.moreTitle; // tail 간격 입력은 labs 에서만 보인다 (D10, D24)
+        moreBtn.title = labs && !hud?.fleet ? t.moreTitleLabs : t.moreTitle; // tail 간격 입력은 labs 에서만 보인다 (D10, D24)
       }
     }
 
     // Never mutate select.value while the user has the native dropdown focused unless mode changed explicitly
     if (forceSelectSync || (doc?.activeElement !== refs.select && refs.select.value !== activeMode)) {
       refs.select.value = activeMode;
-      for (const mode of OVERLAY_MODES) {
+      for (const mode of modes) {
         if (refs.optNodes[mode]) refs.optNodes[mode].selected = mode === activeMode;
       }
     }
@@ -363,7 +364,7 @@ export function installSimOverlays({
   }
 
   function setMode(nextMode) {
-    if (!OVERLAY_MODES.includes(nextMode)) return;
+    if (!modes.includes(nextMode)) return;
     activeMode = nextMode;
     renderPill({ forceSelectSync: true });
     sync3DOverlays();
@@ -376,7 +377,7 @@ export function installSimOverlays({
     const origOnEvent = office.onEvent.bind(office);
     office.onEvent = (ev) => {
       origOnEvent(ev);
-      if (!ev) return;
+      if (!ev || hud?.fleet) return;
       const bucket = classifyEventRci(ev);
       rciCounts[bucket] = (rciCounts[bucket] || 0) + 1;
       if (ev.sessionId) {
@@ -399,13 +400,21 @@ export function installSimOverlays({
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (labs && e.key.toLowerCase() === 'v') {
       e.preventDefault();
-      const idx = (OVERLAY_MODES.indexOf(activeMode) + 1) % OVERLAY_MODES.length;
-      setMode(OVERLAY_MODES[idx]);
+      const idx = (modes.indexOf(activeMode) + 1) % modes.length;
+      setMode(modes[idx]);
     } else if (e.key === 'Escape' && activeMode !== 'normal' && !office?.selected) {
       setMode('normal');
     }
   });
 
+  if (hud?.fleet) hud.fleet.refreshRooms = () => {
+    for (const id of lastRoomBySid.keys()) if (!office.agents.has(id)) lastRoomBySid.delete(id);
+    for (const a of office.agents.values()) {
+      recordCommute(lastRoomBySid.get(a.id), a.room);
+      lastRoomBySid.set(a.id, a.room);
+    }
+    if (activeMode !== 'normal') sync3DOverlays();
+  };
   renderPill({ forceSelectSync: true });
 
   return {

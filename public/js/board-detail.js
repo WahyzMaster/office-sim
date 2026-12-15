@@ -191,6 +191,12 @@ export function installBoardDetail({ office, hud, stage, canvas } = {}) {
   let unsubBoard = null;
   let hoveredFloor = null;
 
+  if (hud?.fleet) hud.fleet.refreshBoard = () => {
+    if (sec.hidden) return;
+    if (!office.floors.includes(activeFloor) || (activeOwner && !office.agents.has(activeOwner))) close();
+    else render();
+  };
+
   function syncAllSigns() {
     const t = boardDetailText();
     if (inspBoardBtn) { inspBoardBtn.textContent = t.planBtn; inspBoardBtn.title = t.planBtnTitle; }
@@ -246,7 +252,11 @@ export function installBoardDetail({ office, hud, stage, canvas } = {}) {
       q('prog').hidden = q('list').hidden = q('copy').hidden = q('focus').hidden = true;
       const emp = q('empty');
       emp.hidden = false;
-      emp.replaceChildren(el('strong', '', t.emptyTitle), el('span', '', t.emptySub));
+      const ko = hud?.lang === 'ko';
+      const unavailable = ko ? '계획 내용은 원본 기기에서 확인하세요.' : 'View the checklist on the source machine.';
+      const count = activeFloor.agents?.size ?? 0;
+      emp.replaceChildren(el('strong', '', hud?.fleet ? unavailable : t.emptyTitle),
+        el('span', '', hud?.fleet ? (ko ? `이 층의 에이전트 ${count}명` : `Agents on this floor · ${count}`) : t.emptySub));
       const others = office.floors.filter((f) => f !== activeFloor && f.board?.items?.length > 0);
       if (others.length) {
         const row = el('div', 'bd-tabs');
