@@ -1,3 +1,4 @@
+import { machineBadges, machineChip, tagCharacters } from './fleet-badges.js';
 import { fleetStyle } from './fleet-style.js';
 import { setLlmFilter } from './rooms.js';
 
@@ -27,7 +28,7 @@ export function fleetView(machines, elapsed, machine = '', provider = '') {
           machine: m.id,
           id: prefix + s.id,
           parent: s.parent && prefix + s.parent,
-          project: prefix + s.project,
+          project: s.sharedLabel ? 'shared:' + s.project : prefix + s.project,
         });
       }
     }
@@ -118,11 +119,12 @@ export function installFleet(office, hud) {
       tr(' out', ' 출력')
     );
   }
+  let badges = new Map();
   function reconcile(rows) {
     const events = [];
     for (const a of rows) {
       const sessionId = a.id;
-      const title = names[a.agent] + ' · ' + a.machine + ' · ' + a.label;
+      const title = a.machine + ' · ' + a.label;
       events.push({
         type: 'session',
         sessionId,
@@ -130,7 +132,7 @@ export function installFleet(office, hud) {
         title,
         isSubagent: a.sub,
         project: a.project,
-        projectLabel: a.label + ' · ' + a.machine,
+        projectLabel: a.sharedLabel || a.label + ' · ' + a.machine,
         parentSessionId: a.parent,
         agentType: names[a.agent],
       });
@@ -153,11 +155,15 @@ export function installFleet(office, hud) {
     for (const a of [...office.agents.values()]) if (!ids.has(a.id)) office.removeAgent(a);
     office.applySnapshot(events);
     office.pruneEmptyFloors(0);
+    tagCharacters(office, rows, badges);
+    hud.floorStats(office);
   }
   function render() {
     const elapsed = Date.now() - received;
-    const key = hud.lang + data.map((m) => m.id).join(',');
+    const key = hud.lang + JSON.stringify(data.map(m => [m.id, m.badge]));
     if (key !== lastOptions) {
+      badges = machineBadges(data);
+      lastScene = undefined;
       options(machine, [['', tr('All machines', '모든 기기')], ...data.map((m) => [m.id, m.id])]);
       options(provider, [['', tr('All agents', '모든 에이전트')], ...Object.entries(names)]);
       lastOptions = key;
@@ -195,8 +201,8 @@ export function installFleet(office, hud) {
     }
     selected = focus?.id;
     details.hidden = !focus;
-    if (focus)
-      details.textContent =
+    if (focus) {
+      const description =
         focus.machine +
         ' / ' +
         focus.label +
@@ -207,6 +213,9 @@ export function installFleet(office, hud) {
         (focus.wait ? tr(' · Respond on ', ' · 응답 기기 ') + focus.machine : '') +
         ' · ' +
         stats([focus]);
+      if (details.lastChild?.data !== description || details.firstChild?.textContent !== badges.get(focus.machine).text)
+        details.replaceChildren(machineChip(focus.machine, badges.get(focus.machine)), description);
+    }
     const signature = JSON.stringify([
       key,
       machine.value,
@@ -224,6 +233,7 @@ export function installFleet(office, hud) {
       for (const m of sources) {
         const b = create('button', roster);
         b.dataset.fleetId = m.id;
+        b.append(machineChip(m.id, badges.get(m.id)), document.createTextNode(''));
         b.onclick = () => {
           machine.value = machine.value === m.id ? '' : m.id;
           render();
@@ -235,6 +245,7 @@ export function installFleet(office, hud) {
         const b = create('button', agents);
         b.dataset.fleetId = a.id;
         b.setAttribute('aria-pressed', String(a.id === selected));
+        b.append(machineChip(a.machine, badges.get(a.machine)));
         create('strong', b, a.machine + ' / ' + a.label);
         create(
           'span',
@@ -268,11 +279,11 @@ export function installFleet(office, hud) {
       const visible = rows.filter((a) => a.machine === m.id);
       const awaiting = visible.filter((a) => a.wait).length;
       const counts = visible.length
-        ? ' · ' + visible.length + tr(' agents', '명') + (awaiting ? ' · ' + awaiting + tr(' waiting', ' 확인 필요') : '')
+        ? ' · ' + visible.length + tr(visible.length === 1 ? ' agent' : ' agents', '명') + (awaiting ? ' · ' + awaiting + tr(' waiting', ' 확인 필요') : '')
         : '';
       const label = m.id + (i === 0 ? tr(' (here)', ' (현재)') : '') + ' · ' + labels[m.status] + age + counts;
       const b = roster.children[i];
-      if (b.textContent !== label) b.textContent = label;
+      if (b.lastChild.data !== label) b.lastChild.data = label;
     });
   }
   let busy = false;

@@ -142,7 +142,7 @@ export function projector(config, store, hooks, ready = () => true) {
           id: key('session', sid),
           parent: sessions.get(e.parentSessionId)?.id ?? null,
           sub: !!e.isSubagent,
-          project: key('project', project),
+          project: (label !== null && e.project && config.roots?.get(e.project)) || key('project', project),
           label: safeLabel(label) && !project.includes('://') ? label : 'Project',
           agent: e.agent,
           age: last > 0 ? Math.min(1e12, Math.max(0, Math.round(t - last))) : null,

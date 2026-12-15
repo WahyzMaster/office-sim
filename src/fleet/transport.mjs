@@ -1,3 +1,4 @@
+import { displayConfig, decorateMachines } from './display.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -60,10 +61,10 @@ export function readConfig(file) {
     for (const p of peers) {
       if (!isIPv4(p.ip) || !/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(p.ip)) throw Error();
     }
-    return { ...c, port };
+    return { ...c, port, ...displayConfig(c) };
   } catch {
     throw Error(
-      'Invalid fleet config. Check private file permissions, machine IDs, tailnet hosts, addresses and unique keys.',
+      'Invalid fleet config. Check private file permissions, machine IDs, tailnet hosts, addresses, unique keys, shared projects and badges.',
     );
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
@@ -151,7 +152,7 @@ export function roster(config, sample, request = requestPeer, now = Date.now) {
         sessions: stale ? [] : (slot.data?.sessions ?? []),
       });
     }
-    return { machines };
+    return { machines: decorateMachines(config, machines) };
   }
   return { read, close: () => controller.abort() };
 }

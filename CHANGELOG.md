@@ -4,6 +4,8 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+- Fleet can now group explicitly linked projects across machines on one floor. Machine badges identify characters, waiting sessions and floors while filters keep each session separate.
+
 ### Fixed
 
 - Guarded all delegated click and `window` `keydown` `e.target.closest(...)` calls in `public/js/hud.js` so synthetic or non-Element targets never throw (`GLO-1250`).

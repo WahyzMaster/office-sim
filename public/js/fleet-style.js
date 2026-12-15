@@ -18,7 +18,19 @@ export const fleetStyle = `
 #fleet-panel button:hover {border-color:var(--accent)}
 #fleet-panel span {display:block;font-size:13px}
 .fleet :focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+body:has(#hud.fleet) #replay-scrubber {display:none!important}
+.machine-chip {display:inline-block;vertical-align:middle;flex:none;padding:2px 5px;border-radius:4px;background:#194aa5;color:white;font:700 11px/1.2 var(--font-mono);letter-spacing:.02em}
+.machine-chip[data-color=purple] {background:#6b36a4}
+.machine-chip[data-color=teal] {background:#00665f}
+.machine-chip[data-color=amber] {background:#924700}
+#fleet-panel .machine-chip {margin-right:6px}
+.fleet .fl .ag[data-chips] {display:flex;gap:3px;flex-wrap:wrap;white-space:normal}
+.fleet .fl .ag .machine-chip {font-size:10px;padding:1px 3px}
+.tag:has(.machine-chip) {padding-left:3px;border-radius:7px;gap:4px}
+.tag:has(.machine-chip) :is(i,b), .tag.compact:not(:hover,:focus) span {display:none}
 @media(max-width:720px){
+body:has(#hud.fleet) .sign, .tag:has(.machine-chip) span {display:none}
+.fleet .fl:not(.all) {min-width:175px}
 .fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:41dvh;padding:12px}
 .fleet .controls :is(button,select) {min-height:44px}
 .fleet .bar {max-height:35dvh;overflow:auto}

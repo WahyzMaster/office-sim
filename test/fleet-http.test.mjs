@@ -47,7 +47,10 @@ test('real synthetic log reaches both summaries but local token gate still appli
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'config');
   const key = randomBytes(32).toString('hex');
-  fs.writeFileSync(file, JSON.stringify({ id: 'self', host: 'self.example.ts.net', port: 0, readers: [key], peers: [] }), {
+  const sharedProjects = [{ id: 'd'.repeat(24), label: 'Shared', paths: ['/private/work/demo'] }];
+  const badges = { self: { text: 'PC', color: 'amber' } };
+  const config = { id: 'self', host: 'self.example.ts.net', port: 0, readers: [key], peers: [], sharedProjects, badges };
+  fs.writeFileSync(file, JSON.stringify(config), {
     mode: 0o600,
   });
   const sessionId = 'c1a0de00-4444-4333-8444-555566667779';
@@ -70,6 +73,11 @@ test('real synthetic log reaches both summaries but local token gate still appli
   ).json();
   assert.equal(peer.sessions[0].label, 'demo');
   assert.equal(peer.sessions[0].input, 650);
+  assert.equal(peer.sessions[0].project, sharedProjects[0].id);
+  assert.equal(local.machines[0].sessions[0].sharedLabel, 'Shared');
+  assert.deepEqual(local.machines[0].badge, badges.self);
+  assert.doesNotMatch(JSON.stringify(peer), /Shared|amber|badge/);
+  assert.doesNotMatch(JSON.stringify(local), /private|canary|c1a0de00/);
   assert.equal(local.machines[0].sessions[0].id, peer.sessions[0].id);
   assert.doesNotMatch(JSON.stringify(peer), /private|canary|c1a0de00/);
 });

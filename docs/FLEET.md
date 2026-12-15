@@ -68,3 +68,32 @@ Open the local office, choose **Fleet**, or bookmark `http://127.0.0.1:4747/#fle
 ## Revoke or remove
 
 Remove the affected read key from the exporting machine and restart its Office Sim. Remove the corresponding viewer entry. To stop the dedicated mapping, first verify it still belongs to this exporter and run `tailscale serve --https=8443 off`. Remove only the associated grants. Restart without `--fleet-config` for local-only operation. Existing agent logs and hooks need no changes.
+
+## Share a project floor and identify machines
+
+Fleet labels each character with a short machine badge alongside its provider. Select a character or a waiting session to see the full machine name. A floor lists the badges of the machines currently represented there. Filters and stale reports remove only the affected characters.
+
+By default, identical folder names on different hosts stay separate. To combine a project, generate one random ID with `node -p "require('node:crypto').randomBytes(12).toString('hex')"`. Copy the same ID into the private config on each participating host and viewer. Add the following optional fields to the existing JSON object. Replace the example ID and machine names.
+
+```json
+{
+  "sharedProjects": [
+    {
+      "id": "5a4961bd489f5acf094a2d52",
+      "label": "Atlas",
+      "paths": ["/Users/dev/code/atlas"]
+    }
+  ],
+  "badges": {
+    "laptop": { "text": "M16", "color": "blue" },
+    "mini": { "text": "MINI", "color": "purple" },
+    "travel": { "text": "M14", "color": "teal" },
+    "desktop": { "text": "PC", "color": "amber" }
+  }
+}
+```
+
+- On each source, list only its own exact absolute project roots, matching the local project floor key including capitalization and separators. For Windows use a JSON string such as `"C:\\work\\atlas"`. List additional roots under the same ID if needed. A viewer without a local checkout uses `"paths": []`. Each ID and each local path may occur once.
+- The shared ID replaces the source's temporary project hash for matching sessions. All authorized readers can correlate that ID across machines and restarts. Use a fresh 24-character lowercase hex value per project. Keep the local floor label short and safe. The shared label, path map and badge settings stay on the viewer. Source basenames and aliases still follow the usual export rules. A null alias opts that root out of sharing.
+- For consistent badges copy the same badge map to each viewer. Use unique codes of one to five uppercase letters or digits and the four color names above. Omitted machines get automatic abbreviations. Dense scenes use compact tags. The full roster remains available in the Fleet panel.
+- Restart after configuration changes. Verify that the shared floor shows the expected badges and the overall count stays the same. Remove the mapping on all participants to restore separate floors. An older viewer continues to show separate floors.
