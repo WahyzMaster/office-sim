@@ -287,7 +287,7 @@ export function installSystemNotifications({
         win?.focus?.();
         if (agent) {
           if (agent.floor?.index !== office.focusIndex || office.overview) office.focus?.(agent.floor.index);
-          office.select?.(agent, { focusPan: true });
+          office.select?.(agent, summary ? { focusPan: true, silent: true } : { focusPan: true });
         }
         if (!summary && sid && isLive() && typeof fetchFn === 'function') {
           fetchFn('/api/focus-terminal', {

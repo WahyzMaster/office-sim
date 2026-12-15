@@ -58,6 +58,12 @@ export function changesSince(prev, row) {
   return changes;
 }
 
+export function observeChanges(hud, agent, previous, row) {
+  const changes = changesSince(previous, row);
+  if (changes.length) hud.ping(agent.floor, 'activity');
+  return changes;
+}
+
 const create = (tag, parent, text = '') => {
   const el = document.createElement(tag);
   el.textContent = text;
@@ -216,7 +222,7 @@ export function installFleet(office, hud) {
     for (const r of rows) {
       const a = office.agents.get(r.id);
       if (!a || !reporting.has(r.machine)) continue;
-      for (const change of changesSince(previous.get(r.id), r)) {
+      for (const change of observeChanges(hud, a, previous.get(r.id), r)) {
         hud.log(a, describe(change), 'activity');
         records.unshift({id:r.id, change, at:new Date(), li:hud.el.list.firstElementChild});
         if (records.length > hud.el.list.children.length) records.pop();

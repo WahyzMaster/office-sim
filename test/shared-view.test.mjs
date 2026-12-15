@@ -50,7 +50,7 @@ test('Fleet browser alerts opt in separately, expire and never invoke local acti
   }
   const row = report({...base, wait:'question'});
   const fleet = { rows:new Map([[row.id, row]]) };
-  const office = { agents:fleet.rows, select:a => selected.push(a) };
+  const office = { agents:fleet.rows, select:(...args) => selected.push(args) };
   const notify = installSystemNotifications({
     office, hud:{fleet, lang:'en'}, doc:{hidden:true},
     win:{Notification, localStorage:{getItem:() => '1', setItem:() => calls.push('write')}},
@@ -72,6 +72,6 @@ test('Fleet browser alerts opt in separately, expire and never invoke local acti
   notify.clearMissing(fleet.rows);
   assert.ok(alerts[0].closed);
   alerts[0].onclick();
-  assert.deepEqual(selected, [row]);
+  assert.deepEqual(selected, [[row, { focusPan: true, silent: true }]]);
   assert.deepEqual(calls, []);
 });
