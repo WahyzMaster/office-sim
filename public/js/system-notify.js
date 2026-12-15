@@ -4,16 +4,9 @@
 // It also keeps a clicked notification from posting to /api/focus-terminal.
 // Events marked `demo: true` (the first-run demo that plays while a live server has no session) are never announced.
 import { langOf } from './rooms.js';
+import { isBlockingAskToolStart } from './blocking-ask.js';
 
 const STORAGE_KEY = 'office-sim:v1';
-const ASK_TOOLS = new Set([
-  'AskUserQuestion',
-  'ExitPlanMode',
-  'ask_user_question',
-  'exit_plan_mode',
-  'request_user_input',
-  'ask_question',
-]);
 const DONE_REASONS = new Set(['end_turn', 'wrap_up', 'stop_hook']);
 
 export const NOTIFY_TEXT = Object.freeze({
@@ -59,10 +52,7 @@ export function classifyBrowserNotifyEvent(ev, agent, lang = 'ko') {
   const name = agent?.name || ev.sessionId || 'Agent';
   const floor = agent?.floor?.label || ev.projectLabel || 'Office';
 
-  if (ev.type === 'tool_start') {
-    if (ev.tool === 'request_user_input_async') return null;
-    const isAsk = Boolean(ev.room === 'desk' || ev.question || (typeof ev.tool === 'string' && ASK_TOOLS.has(ev.tool)));
-    if (!isAsk) return null;
+  if (isBlockingAskToolStart(ev)) {
     return {
       category: 'ask',
       title: t.askTitle(name, floor),

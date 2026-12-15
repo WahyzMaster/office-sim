@@ -4,6 +4,8 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+- Leaving plan mode in Antigravity no longer triggers an input alert. Fleet also ignores nonblocking Codex questions.
+
 - Native alerts now announce each open tool request once, even when the same agent needs two approvals seconds apart. Fleet identifies Grok plan approvals separately from questions.
 
 - **Fleet desktop alerts** can watch every reporting machine from the local macOS or Windows server, even after the Fleet tab closes. Your choice survives server restarts. Alerts group new waits and omit project and agent details.

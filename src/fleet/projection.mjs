@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { cleanText } from '../summarize.mjs';
 import { SessionRecapTracker } from '../session-recap.mjs';
+import { isBlockingAskToolStart } from '../../public/js/blocking-ask.js';
 
 const providers = ['codex', 'claude-code', 'grok', 'antigravity', 'gemini-cli'];
 const tools = [
@@ -158,8 +159,9 @@ export function projector(config, store, hooks, ready = () => true) {
       if (!row) continue;
       if (e.type === 'tool_start') {
         row.open++;
-        if (e.tool === 'ExitPlanMode' || (row.agent === 'grok' && e.tool === 'exit_plan_mode')) row.wait = 'plan';
-        else if (e.tool === 'AskUserQuestion' || e.room === 'desk') row.wait = 'question';
+        if (isBlockingAskToolStart(e)) {
+          row.wait = e.tool === 'ExitPlanMode' || e.tool === 'exit_plan_mode' ? 'plan' : 'question';
+        }
       }
       if (e.type === 'tool_wait' && e.waiting) row.wait = 'permission';
     }
