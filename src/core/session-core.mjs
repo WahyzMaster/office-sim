@@ -38,7 +38,8 @@ export class SessionCore {
    *   now?: () => number }} o  id: the character id (D2: '<agent>-...'); parentId: the owner of a sub (same agent).
    *   Other Runner options (file, stem, subMeta, ...) are accepted and ignored.
    */
-  constructor({ id, agent, kind = 'main', parentId = null, agentType = null, now = Date.now } = {}) {
+  constructor({ id, agent, kind = 'main', parentId = null, agentType = null, onHistory, now = Date.now } = {}) {
+    this.onHistory = onHistory;
     this.id = id;
     this.agent = agent;
     this.kind = kind === 'sub' ? 'sub' : 'main';
@@ -77,6 +78,7 @@ export class SessionCore {
   /** One normalized item -> events (and hint items). Replay builds the same state and returns only hint items. */
   apply(item, { replay = false } = {}) {
     const out = this._collect(() => this._apply(item, replay));
+    if (replay && this.onHistory) out.forEach(this.onHistory);
     return replay ? out.filter(isHint) : out;
   }
 

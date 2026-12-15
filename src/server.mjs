@@ -18,6 +18,8 @@ import { publicSessionId } from './session-identity.mjs';
 import { ObserveControl } from './observe/control.mjs';
 import { parseNotifyArg } from './system-notify.mjs';
 
+import { readConfig, createFleet } from './fleet/transport.mjs';
+
 const CLAUDE = 'claude-code';
 const OBSERVED = Object.freeze(['grok', 'codex']); // 기록 관찰이 보는 어댑터 (observe-spec)
 /** D1 startup order: how long a Runner with a floor rule waits for the other Runners' first rescan at most. */
@@ -328,6 +330,8 @@ export async function start(options = {}) {
   if (typeof opts.replay === 'string' && opts.replay !== '') opts.replay = path.resolve(expandHome(opts.replay));
   if (typeof opts.observeDir === 'string' && opts.observeDir !== '') opts.observeDir = path.resolve(expandHome(opts.observeDir));
   validate(opts);
+  if (opts.fleetConfig && opts.replay) throw Error('fleet unavailable in replay');
+  const fleetConfig = opts.fleetConfig ? readConfig(opts.fleetConfig) : null;
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   // seq 는 시각에서 시작한다: 서버를 다시 띄워도 예전 Last-Event-ID 가 새 링과 겹치지 않는다
   const store = new Store({ log, ringSize: opts.ringSize, seqStart: opts.seqStart ?? Date.now() });
@@ -349,7 +353,7 @@ export async function start(options = {}) {
   }
   const replayRunner = opts.replay ? group.runners[0] : null;
   const config = () => ({
-    intervalMs: opts.intervalMs, activeMinutes: opts.activeMinutes, ...(replayRunner ? { replay: replayRunner.replayStatus() } : {}),
+    ...(fleetConfig && { fleet: true }), intervalMs: opts.intervalMs, activeMinutes: opts.activeMinutes, ...(replayRunner ? { replay: replayRunner.replayStatus() } : {}),
   });
   const token = opts.auth ? newToken() : null; // 프로세스 안에서만 만든다 (argv/env 는 다른 사용자에게 보인다)
   let port = opts.port;
@@ -429,12 +433,28 @@ export async function start(options = {}) {
   port = server.address().port;
   const urlHost = opts.host.includes(':') ? `[${opts.host}]` : opts.host;
   const url = `http://${urlHost}:${port}/${token ? `?t=${token}` : ''}`;
+  let scanned = false;
+  const fleet = fleetConfig && createFleet(fleetConfig, store, httpLayer.hooks, () =>
+    scanned && group.ids.length > 0 && group.entries.every(({runner}) => !runner.scanErr && !runner.attachErrors?.size));
+  let fleetPort;
+  if (fleet) {
+    httpLayer.setFleet(fleet);
+    try { fleetPort = await fleet.listen(); }
+    catch (err) {
+      fleet.close();
+      httpLayer.closeAll();
+      server.close();
+      await group.close();
+      throw err;
+    }
+  }
   group.startLoops();
-  const ready = group.rescan().finally(() => httpLayer.notifier?.setReady(true)); // 첫 탐색은 듣기 시작한 뒤 백그라운드로
+  const ready = group.rescan().finally(() => { scanned = true; httpLayer.notifier?.setReady(true); }); // 첫 탐색은 듣기 시작한 뒤 백그라운드로
   let closing = null;
   const close = () => {
     closing ??= (async () => {
       // 관찰 중이면 요약을 쓰고 닫는다. 끝 상태는 아직 붙어 있는 페이지에 알린 뒤 SSE 를 닫는다.
+      fleet?.close();
       await Promise.all([observe ? observe.close().catch(() => {}) : null, group.close()]);
       httpLayer.closeAll();
       await new Promise((resolve) => {
@@ -445,7 +465,7 @@ export async function start(options = {}) {
     return closing;
   };
   return {
-    url, token, port, store, ready, close, notImplemented,
+    url, token, port, store, ready, close, notImplemented, fleetPort,
     notifier: httpLayer.notifier,
     flywheel: httpLayer.flywheel,
     hooks: httpLayer.hooks,

@@ -121,3 +121,26 @@ test('one project folder, four agents: Claude, Codex, Grok and Antigravity share
     await app.close();
   }
 });
+
+test('fleet estimates startup work from all four sources without streaming old messages', async () => {
+  const roots = { claude: await tmp('office-fleet-claude-'), codex: await tmp('office-fleet-codex-'),
+    grok: await tmp('office-fleet-grok-'), antigravity: await tmp('office-fleet-gemini-') };
+  await claudeSession(roots.claude);
+  await grokSession(roots.grok);
+  await codexRollout(roots.codex, cid(41));
+  await antigravityConversations(roots.antigravity);
+  const fleetConfig = path.join(await tmp('office-fleet-config-'),'settings');
+  await fsp.writeFile(fleetConfig, JSON.stringify({id:'one',host:'one.example.ts.net',readers:[],peers:[]}), { mode:0o600 });
+  const app = await start({ ...FAST, root: roots.claude, roots: { codex: roots.codex, grok: roots.grok, antigravity: roots.antigravity }, fleetConfig });
+  try {
+    await app.ready;
+    const response = await request(app.port,{path:'/api/fleet/v1'});
+    const [machine] = JSON.parse(response.body).machines;
+    assert.equal(machine.sessions.length,5);
+    for (const s of machine.sessions) {
+      assert.ok(s.input > 0, s.agent);
+      assert.equal(s.label,'office-four');
+    }
+    assert.doesNotMatch(response.body,/npm test|private|Invented|Grok main|agent_message|On it|\/work|\.jsonl/);
+  } finally { await app.close(); }
+});

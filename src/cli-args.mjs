@@ -22,6 +22,7 @@ export const USAGE = `Usage: office-sim [options]
                        antigravity-cli/, antigravity-ide/ and antigravity/ folders are read)
   --plugins <id,id>    enable optional plug-in adapters (${KNOWN_PLUGINS.join(', ')})
   --gemini-cli-root <dir>  Gemini CLI session root when --plugins gemini-cli is enabled (default ~/.gemini/tmp)
+  --fleet-config <file>  enable read-only fleet summaries using a private configuration file
   --auth               require a per-run token: open the printed URL once, the browser then keeps a cookie
   --cdn                let the page load scripts from https://cdn.jsdelivr.net (only ?renderer=webgpu needs it;
                        by default the page loads everything from this server)
@@ -43,6 +44,7 @@ Setup commands for Claude Code (they start no server; details: office-sim init -
 `;
 
 const SPEC = {
+  'fleet-config': { key: 'fleetConfig', kind: 'path' },
   port: { key: 'port', kind: 'int', min: 0, max: 65535 },
   host: { key: 'host', kind: 'host' },
   interval: { key: 'intervalMs', kind: 'int', min: MIN_INTERVAL, max: MAX_INTERVAL },
@@ -74,7 +76,7 @@ const SPEC = {
 
 function convert(name, spec, raw) {
   if (spec.kind === 'path') {
-    if (!raw) throw new Error(`--${name} needs ${name === 'replay' ? 'a file' : 'a directory'}`);
+    if (!raw) throw new Error(`--${name} needs ${['replay','fleet-config'].includes(name) ? 'a file' : 'a directory'}`);
     return expandHome(raw);
   }
   if (spec.kind === 'agents') {

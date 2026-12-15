@@ -343,6 +343,7 @@ export class Runner {
     let state;
     try {
       state = new SessionState({
+        onHistory: this.store.historyObserver?.(id.charId),
         id: id.charId, file: ref.path, kind: id.kind, stem: ref.stem ?? id.sid,
         parentId: this.store.parentFor(ref, meta), agentType: meta?.agentType ?? null,
         subMeta: meta, journalLabel: label, agent: ref.agent, facts: ref.facts ?? null, // facts: 탐색 때 정한 사실 (Codex)

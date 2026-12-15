@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { start } from '../src/server.mjs';
+import { parseArgs } from '../src/cli-args.mjs';
+
+test('fleet separates peer reads, guarded viewer and local controls', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'config');
+  const key = randomBytes(32).toString('hex');
+  const config = { id: 'mac', host: 'mac.example.ts.net', port: 0, readers: [key], peers: [] };
+  fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
+  const { fleetConfig } = parseArgs(['--fleet-config', file]);
+  const opts = { root, port: 0, fleetConfig };
+  const app = await start(opts);
+  t.after(() => app.close());
+  await app.ready;
+  const peer = 'http://127.0.0.1:' + app.fleetPort;
+  const url = peer + '/v1/snapshot';
+  const headers = { authorization: 'Bearer ' + key };
+  assert.equal((await fetch(url)).status, 401);
+  assert.equal((await fetch(url, { headers })).status, 200);
+  for (const p of ['/events', '/state', '/api/fleet/v1', '/v1/snapshot?extra']) {
+    assert.equal((await fetch(peer + p, { headers })).status, 404);
+  }
+  const local = app.url + 'api/fleet/v1';
+  assert.equal((await fetch(local, { headers: { origin: 'https://example.org' } })).status, 403);
+  const result = await (await fetch(local)).json();
+  assert.equal(result.machines[0].status, 'reporting');
+  assert.ok(!JSON.stringify(result).includes(key));
+  await app.close();
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ ...config, peers: [{ id: 'pc', host: 'pc.example.ts.net', ip: '127.0.0.1', key }] }),
+  );
+  await assert.rejects(start(opts), /fleet/);
+});
+
+import { createRecordBuilder, toJsonl } from './fixtures/records.mjs';
+
+test('real synthetic log reaches both summaries but local token gate still applies', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'config');
+  const key = randomBytes(32).toString('hex');
+  fs.writeFileSync(file, JSON.stringify({ id: 'self', host: 'self.example.ts.net', port: 0, readers: [key], peers: [] }), {
+    mode: 0o600,
+  });
+  const sessionId = 'c1a0de00-4444-4333-8444-555566667779';
+  const builder = createRecordBuilder({ sessionId, cwd: '/private/work/demo', startMs: Date.now() - 1000 });
+  fs.mkdirSync(path.join(root, '-private-work-demo'));
+  fs.writeFileSync(
+    path.join(root, '-private-work-demo', sessionId + '.jsonl'),
+    toJsonl([builder.humanPrompt({ text: 'canary' })]),
+  );
+  const app = await start({ root, port: 0, auth: true, fleetConfig: file });
+  t.after(() => app.close());
+  await app.ready;
+  const url = new URL('/api/fleet/v1', app.url);
+  assert.equal((await fetch(url)).status, 401);
+  const res = await fetch(app.url, { redirect: 'manual' });
+  const cookie = res.headers.get('set-cookie').split(';')[0];
+  const local = await (await fetch(url, { headers: { cookie } })).json();
+  const peer = await (
+    await fetch('http://127.0.0.1:' + app.fleetPort + '/v1/snapshot', { headers: { authorization: 'Bearer ' + key } })
+  ).json();
+  assert.equal(peer.sessions[0].label, 'demo');
+  assert.equal(peer.sessions[0].input, 650);
+  assert.equal(local.machines[0].sessions[0].id, peer.sessions[0].id);
+  assert.doesNotMatch(JSON.stringify(peer), /private|canary|c1a0de00/);
+});
