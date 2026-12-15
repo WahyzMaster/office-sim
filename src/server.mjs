@@ -442,7 +442,7 @@ export async function start(options = {}) {
     scanned && group.ids.length > 0 && group.entries.every(readerHealthy));
   let fleetPort;
   if (fleet) {
-    httpLayer.setFleet(fleet);
+    httpLayer.setFleet(fleet, opts.fleetConfig);
     try { fleetPort = await fleet.listen(); }
     catch (err) {
       fleet.close();

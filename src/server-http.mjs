@@ -6,6 +6,7 @@ import { HooksBridge } from './hooks-bridge.mjs';
 import { SessionRecapTracker } from './session-recap.mjs';
 import { SystemNotifier } from './system-notify.mjs';
 import { createFleetAlerts } from './fleet/alerts.mjs';
+import { fleetPreference } from './fleet/preferences.mjs';
 import { FlywheelControl } from './flywheel/control.mjs';
 import { pageHead, PAGE_TAIL } from './page-shell.mjs';
 import { MIN_INTERVAL, MAX_INTERVAL, validInterval, createJsonBody, handleApiRoute } from './server-routes.mjs';
@@ -227,6 +228,18 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
 
   let fleet;
   const desktop = createFleetAlerts(() => fleet.read(), notifier);
+  let preference;
+  function setFleet(value, configPath) {
+    fleet = value;
+    if (!configPath || !desktop.status()) return;
+    preference = fleetPreference(configPath);
+    try {
+      const saved = preference.read();
+      if (saved !== 'off') desktop.configure(true, saved);
+    } catch {
+      log('Could not read Fleet desktop alert preference. Check the .desktop-alerts file and permissions.');
+    }
+  }
   async function route(req, res) {
     if (!hostAllowed(req)) return send(res, 403, 'forbidden');
     const raw = String(req.url ?? '/');
@@ -258,6 +271,11 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
       if (!got) return;
       if (!desktop.status()) return sendJson(res, 400, { error: 'native alerts unavailable' });
       if (typeof got.body?.enabled !== 'boolean') return sendJson(res, 400, { error: 'enabled must be a boolean' });
+      try {
+        preference?.save(got.body.enabled, got.body.lang);
+      } catch {
+        return sendJson(res, 500, { error: 'could not save desktop alert preference' });
+      }
       desktop.configure(got.body.enabled, got.body.lang);
       return sendJson(res, 200, desktop.status());
     }
@@ -304,5 +322,5 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
     clients.clear();
   }
 
-  return { setFleet: value => { fleet = value; }, handler, clients, broadcastConfig, broadcastReplay, broadcastSnapshot, broadcastObserve, recapTracker, notifier, flywheel, hooks, closeAll };
+  return { setFleet, handler, clients, broadcastConfig, broadcastReplay, broadcastSnapshot, broadcastObserve, recapTracker, notifier, flywheel, hooks, closeAll };
 }

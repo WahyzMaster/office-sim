@@ -94,3 +94,39 @@ test('real synthetic log reaches both summaries but local token gate still appli
   assert.equal(local.machines[0].sessions[0].id, peer.sessions[0].id);
   assert.doesNotMatch(JSON.stringify(peer), /private|canary|c1a0de00/);
 });
+
+test('Fleet desktop alerts survive restarts and reject unsafe preference files', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-save-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'pilot.json');
+  const pref = file + '.desktop-alerts';
+  const config = JSON.stringify({ id: 'mac', host: 'mac.example.ts.net', readers: [], peers: [] });
+  fs.writeFileSync(file, config, { mode: 0o600 });
+  async function cycle(expected, enabled, status = 200) {
+    const app = await start({ root, port: 0, fleetConfig: file, notifyOpts: { platform: 'darwin' } });
+    try {
+      await app.ready;
+      const active = async () => (await (await fetch(app.url + 'api/fleet/v1')).json()).desktopAlerts.enabled;
+      assert.equal(await active(), expected);
+      const res = await fetch(app.url + 'api/fleet/alerts', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled, lang: 'ko' }),
+      });
+      assert.equal(res.status, status);
+      assert.equal(await active(), status === 200 ? enabled : expected);
+    } finally { await app.close(); }
+  }
+  await cycle(false, true);
+  assert.equal(fs.readFileSync(pref, 'utf8'), 'ko\n');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(pref).mode & 0o077, 0);
+  await cycle(true, false);
+  await cycle(false, false);
+  fs.writeFileSync(pref, 'bad');
+  await cycle(false, true, 500);
+  if (process.platform !== 'win32') {
+    fs.unlinkSync(pref);
+    fs.symlinkSync(file, pref);
+    await cycle(false, true, 500);
+    assert.ok(fs.lstatSync(pref).isSymbolicLink());
+  }
+  assert.equal(fs.readFileSync(file, 'utf8'), config);
+});

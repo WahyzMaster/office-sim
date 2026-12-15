@@ -234,8 +234,8 @@ export function installSystemNotifications({
         : desktop?.enabled ? tr('Fleet desktop alerts on', '전체 기기 시스템 알림 켜짐')
           : tr('Fleet desktop alerts off', '전체 기기 시스템 알림 꺼짐');
       desktopBtn.setAttribute('aria-pressed', String(!!desktop?.enabled));
-      desktopBtn.title = tr('Get alerts here for new waits on every machine, even with all tabs closed. Resets on server restart.',
-        '탭을 닫아도 이 컴퓨터에서 모든 기기의 새 응답 대기를 알립니다. 서버 재시작 시 꺼집니다.');
+      desktopBtn.title = tr('Get alerts here for new waits on every machine, even with all tabs closed. Saved across server restarts.',
+        '탭을 닫아도 이 컴퓨터에서 모든 기기의 새 응답 대기를 알립니다. 서버를 재시작해도 설정이 유지됩니다.');
       desktopBtn.setAttribute('aria-description', desktopBtn.title);
     }
     if (saving) name = tr('Saving alerts…', '알림 저장 중…');
