@@ -71,7 +71,7 @@ export function readConfig(file) {
 }
 
 // Connect to the pinned address. TLS SNI and certificate checks use the enrolled DNS name.
-function requestPeer(peer, signal) {
+export function requestPeer(peer, signal) {
   return new Promise((resolve, reject) => {
     const req = https.get(
       {
@@ -154,6 +154,12 @@ export function roster(config, sample, request = requestPeer, now = Date.now) {
     return { machines };
   }
   return { read, close: () => controller.abort() };
+}
+
+export function readerHealthy({ runner }) {
+  if (runner.scanErr || runner.attachErrors?.size) return false;
+  for (const file of runner.files.values()) if (file.pollErrors) return false;
+  return true;
 }
 
 export function createFleet(config, store, hooks, ready) {

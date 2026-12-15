@@ -243,6 +243,7 @@ export class CodexSession {
 
   // Drop the state built from inherited records (only ever during the attach replay, so no event was sent from it).
   _reset() {
+    this._opts.onHistory?.reset?.();
     this._coreSkipped += this.core.skipped;
     this.core = new SessionCore(this._opts);
     this._n = freshNorm();

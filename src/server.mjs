@@ -18,7 +18,7 @@ import { publicSessionId } from './session-identity.mjs';
 import { ObserveControl } from './observe/control.mjs';
 import { parseNotifyArg } from './system-notify.mjs';
 
-import { readConfig, createFleet } from './fleet/transport.mjs';
+import { readConfig, createFleet, readerHealthy } from './fleet/transport.mjs';
 
 const CLAUDE = 'claude-code';
 const OBSERVED = Object.freeze(['grok', 'codex']); // 기록 관찰이 보는 어댑터 (observe-spec)
@@ -435,7 +435,7 @@ export async function start(options = {}) {
   const url = `http://${urlHost}:${port}/${token ? `?t=${token}` : ''}`;
   let scanned = false;
   const fleet = fleetConfig && createFleet(fleetConfig, store, httpLayer.hooks, () =>
-    scanned && group.ids.length > 0 && group.entries.every(({runner}) => !runner.scanErr && !runner.attachErrors?.size));
+    scanned && group.ids.length > 0 && group.entries.every(readerHealthy));
   let fleetPort;
   if (fleet) {
     httpLayer.setFleet(fleet);

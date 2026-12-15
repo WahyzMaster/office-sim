@@ -18,3 +18,25 @@ test('fleet keeps safe basenames and approval state without exposing transcript 
   assert.ok(valid(snap, 'one'));
   assert.equal(valid({ ...snap, extra: true }, 'one'), false);
 });
+
+import { CodexSession } from '../src/adapters/codex/session.mjs';
+import { createCodexBuilder, CODEX_THREAD, CODEX_CHILD, NEW_VERSION } from './fixtures/codex.mjs';
+
+test('discarded Codex fork history contributes no parent tool calls or tokens', () => {
+  const id = 'codex-' + CODEX_CHILD;
+  const events = [];
+  const store = { snapshot: () => ({ events }), subscribe() {} };
+  const project = projector({ id: 'one' }, store, { decorate: (x) => x });
+  const child = new CodexSession({ id, now: () => Date.parse('2026-10-20T09:00:00.000Z'), kind: 'sub', parentId: 'codex-' + CODEX_THREAD, onHistory: store.historyObserver(id) });
+  const p = createCodexBuilder({ threadId: CODEX_THREAD, cliVersion: NEW_VERSION });
+  const c = createCodexBuilder({ threadId: CODEX_CHILD, cliVersion: NEW_VERSION });
+  const inherited = [p.sessionMeta(), p.taskStarted(), p.exec('await tools.exec_command({ cmd: "pwd" });'), p.spawnAgent()];
+  const meta = c.sessionMeta({ sub: { parent: CODEX_THREAD, role: 'explorer' }, historyStart: inherited.length + 1 });
+  for (const record of [meta, ...c.inherit(inherited)].flat()) child.apply(record, { replay: true });
+  child.idle(Date.parse('2026-10-20T09:00:00.000Z'));
+  events.push(...child.snapshotEvents());
+  const row = project().sessions[0];
+  assert.equal(row.calls ?? 0, 0);
+  assert.equal(row.input ?? 0, 0);
+  assert.equal(row.last, null);
+});

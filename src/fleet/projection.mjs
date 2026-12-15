@@ -117,10 +117,12 @@ export function projector(config, store, hooks, ready = () => true) {
   // Initial reads build session state silently. Count those events without publishing them.
   // On a reattach the transcript is read from the beginning, so start its totals over.
   store.historyObserver = (id) => {
-    metrics.sessions.delete(id);
-    return (ev) => {
+    const history = (ev) => {
       if (ev.sessionId === id) observe(ev);
     };
+    history.reset = () => metrics.sessions.delete(id);
+    history.reset();
+    return history;
   };
   store.snapshot().events.forEach(observe);
   store.subscribe(({ event }) => observe(event));
