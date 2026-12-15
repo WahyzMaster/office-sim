@@ -100,7 +100,7 @@ Use [Fleet setup](docs/FLEET.md) to enroll machines with `--fleet-config <file>`
 
 Choose **Tune** for appearance and capture controls. Select an agent to follow it or press **M** for a summary. Respond on the source machine.
 
-On macOS and Windows, click **Fleet desktop alerts off** to turn on native alerts for new waits across all reporting machines and projects. They continue when the tab closes and reset when the viewer server restarts. Browser **Tab alerts** (**N**) work while the tab is hidden and reset on reload. Both options ignore view filters. [Compare alert options](docs/FLEET.md#wait-notifications).
+On macOS and Windows, click **Fleet desktop alerts off** to turn on native alerts for new waits across all reporting machines and projects. They continue when the tab closes and resume after the viewer server restarts. Browser **Tab alerts** (**N**) work while the tab is hidden and reset on reload. Both options ignore view filters. [Compare alert options](docs/FLEET.md#wait-notifications).
 
 [Shared floors and badges](docs/FLEET.md#share-a-project-floor-and-identify-machines) let agents on different machines work on the same project floor. Matching names alone never combine projects.
 
