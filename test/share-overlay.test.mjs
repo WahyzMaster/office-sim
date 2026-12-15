@@ -143,8 +143,8 @@ test('package.json, FUNDING.yml, and source files stay under 500 lines and inclu
   assert.match(publishWf, /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(publishWf, /^\s*push:/m);
   assert.match(publishWf, /contents:\s*write/);
-  assert.match(publishWf, /chore\(release\):/);
-  assert.match(publishWf, /npm version "\$BUMP"/);
+  assert.match(publishWf, /check-release.mjs/);
+  assert.doesNotMatch(publishWf, /git push/);
   assert.match(publishWf, /npm publish --provenance --access public/);
 
   for (const rel of ['public/office.html', 'public/js/share.js', 'public/js/scene.js', 'public/js/main.js', 'public/js/hud.js']) {

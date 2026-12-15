@@ -2790,14 +2790,11 @@ server start, and the server never writes a settings file.
   - `plugin/.claude-plugin/plugin.json`: `name` `office-sim`, `version`, `description`, `author.name`, `homepage`,
     `repository`, `license` `MIT`, `keywords`. `version` equals the `version` of `package.json`
     (`test/plugin-files.test.mjs` fails when they differ), so every version bump changes both files in the same
-    commit. A bump made by hand (as for 0.12.0) edits both. `publish.yml` bumps by itself only in a real release
-    whose `package.json` still has the version that is on npm: there `npm version` changes and commits
-    `package.json` alone, and the four lines after it write the same version into the manifest, add it, amend the
-    release commit (`git commit --amend --no-edit`) and move the tag onto the amended commit (`git tag -f -a`,
-    annotated with the commit's message, as npm makes it), all before the publish step, so the commit that is
-    published and pushed carries both files. A dry run changes neither file. `test/release-workflow.test.mjs` pins
-    the lines and their place; `test/release-plugin-version.test.mjs` runs them as written in a temporary
-    repository.
+    commit in a release PR. The manual publish workflow tests and packs that version. A dry run reports
+    the commit SHA and package integrity without publishing. Production requires both values to match,
+    current master, an unused newer npm version and an unused tag. Publish the tarball once with provenance,
+    then create the GitHub release at that SHA. If npm succeeds alone, verify integrity and finish only
+    the missing GitHub steps. The workflow never pushes to master.
   - `plugin/hooks/hooks.json`: `{ "hooks": { "PermissionRequest": [{ "hooks": [h] }], "Notification": [{ "matcher":
     "permission_prompt", "hooks": [h] }] } }` with `h` = `{ "type": "http", "url":
     "http://127.0.0.1:4747/api/hooks/claude", "timeout": 2 }`. That is what the installer writes, without the marker
@@ -2819,8 +2816,7 @@ server start, and the server never writes a settings file.
   `HOOK_EVENTS`, the default port, the hook route on a real server, the package version and the skill copy).
   `status` asks only a server on port 0, a port that was just closed, or a throwaway listener.
 - Not verified here: that a running Claude Code installs the plugin from this layout and fires its http hooks (the
-  layout follows the plugin reference as read on 2026-11-12), the limits of 7.2, and a run of `publish.yml` on
-  GitHub Actions with the manifest lines (they were run with a local npm and git only).
+  layout follows the plugin reference as read on 2026-11-12) and the limits of 7.2.
 
 ## 7. Permission-approval wait (P3 finding, Grok live in P5g, Claude Code hooks in 7.2)
 

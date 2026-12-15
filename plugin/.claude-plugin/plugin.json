@@ -1,6 +1,6 @@
 {
   "name": "office-sim",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Office Sim for Claude Code: two http hooks that report permission prompts to the local office-sim server on 127.0.0.1:4747, and the office skill that starts, opens, checks and stops that server.",
   "author": {
     "name": "WahyzMaster"

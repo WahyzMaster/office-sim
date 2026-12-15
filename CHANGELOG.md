@@ -4,6 +4,10 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+## 0.13.0
+
+Fleet is opt-in. Start with the [setup guide](docs/FLEET.md) to connect machines over Tailscale. The default office stays local.
+
 - Fleet shares Local’s appearance, camera, capture, inspection and activity controls. Filtered waits can be revealed and new waits can trigger opt-in browser alerts. A closed question no longer counts as waiting while another tool runs.
 
 - Fleet can now group explicitly linked projects across machines on one floor. Machine badges identify characters, waiting sessions and floors while filters keep each session separate.

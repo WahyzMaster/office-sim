@@ -34,29 +34,23 @@ test('publish.yml runs on workflow_dispatch only, with dry_run defaulting to tru
   assert.doesNotMatch(wf, /\[skip release\]/, 'the push-era opt-out marker is gone');
 });
 
-test('publish.yml publishes, pushes and releases only when dry_run is false', () => {
+test('publish only the reviewed tarball, then release the same commit without pushing master', () => {
   const wf = code(read('.github/workflows/publish.yml'));
-  const jobs = topBlock(wf, 'jobs');
-  // 단계별 블록: "      - " 로 시작한다
-  const steps = jobs.split(/\n(?= {6}- )/).slice(1);
-  const named = (name) => steps.find((s) => s.includes(`name: ${name}`));
-  for (const name of ['Publish package to npm', 'Push release commit and tag to master', 'Create GitHub Release']) {
-    const step = named(name);
-    assert.ok(step, name);
-    assert.match(step, /\n {8}if: inputs\.dry_run == false\n/, `${name} is gated on dry_run == false`);
-  }
-  const ifs = jobs.match(/^\s+if: .*$/gm) ?? [];
-  assert.equal(ifs.length, 4, 'the job condition (D23, below) and exactly the three gated steps');
-  assert.equal(ifs.filter((l) => /^ {8}if: /.test(l)).length, 3, 'three step conditions');
-  // 테스트와 버전 계산, pack 미리보기는 언제나 돈다
-  assert.match(jobs, /\n {6}- run: npm test\n/);
-  assert.match(jobs, /\n {6}- run: npm pack --dry-run\n/);
-  const version = named('Determine version bump from git changes');
-  assert.match(version, /DRY_RUN: \$\{\{ inputs\.dry_run \}\}/);
-  assert.match(version, /if \[ "\$DRY_RUN" = "true" \]; then/);
-  assert.match(version, /npm version "\$BUMP" --no-git-tag-version/);
-  assert.match(version, /npm version "\$BUMP" -m "chore\(release\): v%s \[skip ci\]"/);
-  assert.match(version, /BUMP="manual"/);
+  const steps = topBlock(wf, 'jobs').split(/\n(?= {6}- )/).slice(1);
+  const index = text => steps.findIndex(step => step.includes(text));
+  const testAt = index('npm test');
+  const pack = index('npm pack --json');
+  const check = index('node scripts/check-release.mjs');
+  const publish = index('npm publish --provenance --access public');
+  const release = index('gh release create');
+  assert.ok(testAt >= 0 && testAt < pack && pack <= check && check < publish && publish < release);
+  for (const i of [publish, release]) assert.match(steps[i], /\n {8}if: inputs\.dry_run == false\n/);
+  assert.match(steps[check], /inputs.expected_sha/);
+  assert.match(steps[check], /inputs.expected_integrity/);
+  assert.match(steps[publish], /office-sim-.*tgz/);
+  assert.match(steps[release], /--target "\$GITHUB_SHA"/);
+  assert.doesNotMatch(wf, /git (push|commit|tag|rebase)|npm version/);
+  assert.equal(wf.match(/npm publish/g).length, 1);
 });
 
 test('publish.yml (D23): a real release runs only on refs/heads/master; a dry run may run on any ref', () => {
@@ -84,46 +78,6 @@ test('publish.yml (D23): a real release runs only on refs/heads/master; a dry ru
   const header = raw.split('\nname: ')[0];
   assert.match(header, /dry_run=false[^\n]*\n?[^\n]*refs\/heads\/master/);
   assert.doesNotMatch(header, /does not check which ref/);
-});
-
-// Contract 6.3: plugin/.claude-plugin/plugin.json carries the version of package.json (test/plugin-files.test.mjs pins
-// it). The automatic bump of a real release therefore puts the manifest into the release commit, before anything is
-// published or pushed. test/release-plugin-version.test.mjs runs these lines as written.
-test('publish.yml: the auto-bump release commit carries the plugin manifest, and the tag moves onto that commit', () => {
-  const raw = read('.github/workflows/publish.yml');
-  const steps = topBlock(code(raw), 'jobs').split(/\n(?= {6}- )/).slice(1);
-  const stepAt = (name) => steps.findIndex((s) => s.includes(name));
-  const lines = steps[stepAt('name: Determine version bump from git changes')].split('\n').map((l) => l.trim());
-  const once = (what) => {
-    const hits = lines.flatMap((l, i) => ((typeof what === 'string' ? l === what : what.test(l)) ? [i] : []));
-    assert.equal(hits.length, 1, `${what}: exactly once in the version step`);
-    return hits[0];
-  };
-  const dryEnv = once('DRY_RUN: ${{ inputs.dry_run }}');
-  const dryIf = once('if [ "$DRY_RUN" = "true" ]; then');
-  const dryBump = once('NEW_VER=$(npm version "$BUMP" --no-git-tag-version)');
-  const realElse = lines.indexOf('else', dryIf);
-  const realBump = once('NEW_VER=$(npm version "$BUMP" -m "chore(release): v%s [skip ci]")');
-  const manifest = once(/^node -e '[^']*'$/);
-  const add = once('git add plugin/.claude-plugin/plugin.json');
-  const amend = once('git commit --amend --no-edit');
-  const tag = once('git tag -f -a "$NEW_VER" -m "chore(release): $NEW_VER [skip ci]"');
-  assert.ok(dryEnv < dryIf && dryIf < dryBump && dryBump < realElse && realElse < realBump, 'the dry-run branch, then the real one');
-  assert.deepEqual([manifest, add, amend, tag], [realBump + 1, realBump + 2, realBump + 3, realBump + 4], 'directly after the bump, in this order');
-  assert.equal(lines[tag + 1], 'fi', 'they end the real-release branch');
-  // the manifest line names both files and takes the version from package.json, not from a shell or workflow value
-  assert.ok(lines[manifest].includes('"plugin/.claude-plugin/plugin.json"'));
-  assert.ok(lines[manifest].includes('"package.json"'));
-  assert.doesNotMatch(lines[manifest], /\$[A-Z_{]/, 'no shell variable and no workflow expression inside the script');
-  // a dry run changes no manifest, no commit and no tag
-  for (const l of lines.slice(dryIf, realElse)) assert.doesNotMatch(l, /plugin\.json|--amend|git add|git tag/, l);
-  // all of it happens before the package is published (so the published gitHead is the commit that is pushed) and
-  // before the push; no other step touches the manifest
-  assert.ok(stepAt('name: Determine version bump from git changes') < stepAt('name: Publish package to npm'));
-  assert.ok(stepAt('name: Publish package to npm') < stepAt('name: Push release commit and tag to master'));
-  assert.equal(steps.filter((s) => s.includes('plugin.json')).length, 1);
-  // the header says so
-  assert.match(raw.split('\nname: ')[0], /plugin\/\.claude-plugin\/plugin\.json/);
 });
 
 test('pages.yml builds the demo site with scripts/build-demo.mjs on Node 24', () => {
