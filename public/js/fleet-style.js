@@ -35,7 +35,7 @@ body:has(#hud.fleet) #replay-scrubber {display:none!important}
 #fleet-panel .machine-chip {margin-right:6px}
 .fleet .fl .ag[data-chips] {display:flex;gap:3px;flex-wrap:wrap;white-space:normal}
 .fleet .fl .ag .machine-chip {padding:1px 3px}
-.anchor:has(.tag[data-waiting=true]) {z-index:20}
+.stack:has(.tag[data-waiting=true]) {bottom:30px}
 .tag[data-waiting=true] {background:var(--ask);color:var(--ask-ink);border-color:var(--ask-line)}
 .tag:has(.machine-chip) :is(.ab,span) {font-size:11px}
 .tag:has(.machine-chip) {padding-left:3px;border-radius:7px;gap:4px}
