@@ -14,6 +14,8 @@ Fleet is opt-in. Start with the [setup guide](docs/FLEET.md) to connect machines
 
 ### Fixed
 
+- Piping `office-sim --help` now preserves the complete option list.
+
 - Guarded all delegated click and `window` `keydown` `e.target.closest(...)` calls in `public/js/hud.js` so synthetic or non-Element targets never throw (`GLO-1250`).
 - Closed open synthetic hook tools with `abandoned` in `src/hooks-bridge.mjs` when transcript tracking takes over a Claude Code session.
 - Hardened `installClaudeHooks` and `uninstallClaudeHooks` (`src/hooks-receiver.mjs`) with atomic `O_EXCL | O_NOFOLLOW` temporary writes and backup symlink protection (`ELOOP`).

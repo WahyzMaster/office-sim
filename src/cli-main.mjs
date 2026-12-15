@@ -113,7 +113,7 @@ export async function main(binUrl) {
   }
   if (args.help) {
     process.stdout.write(USAGE);
-    process.exit(0);
+    return;
   }
   delete args.help;
   // --open / --no-open / --demo 는 여기의 일이다: start() 옵션에 섞지 않는다. 열지 말지는 listen 전에 정한다 (D7): 아래의

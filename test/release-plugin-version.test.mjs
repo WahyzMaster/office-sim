@@ -10,7 +10,7 @@ const candidate = {
 test('a dry run requires matching manifests and an unused higher version', () => {
   assert.doesNotThrow(() => checkRelease(candidate));
   for (const invalid of [
-    { plugin: '0.12.0' }, { versions: ['0.13.0'] }, { latest: '0.14.0' },
+    { plugin: '0.12.0' }, { versions: ['0.12.0', '0.13.0'] }, { latest: '0.14.0', versions: ['0.14.0'] },
     { latest: '' }, { versions: null }, { versions: [] }, { tags: 'existing tag' },
   ]) assert.throws(() => checkRelease({ ...candidate, ...invalid }));
 });
