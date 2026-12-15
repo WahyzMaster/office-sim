@@ -1,3 +1,4 @@
+import { floorChips } from './fleet-badges.js';
 // HUD labels, storage prefs, replay formatting, and panel DOM rendering helpers.
 import { CHARACTER_CATALOG, isLlmVisible, uiText } from './rooms.js';
 
@@ -97,7 +98,8 @@ export function renderFloorStats(hud, office) {
     const counts = new Map();
     for (const a of agents) { const tag = agentBadge(a.agent, a.surface); if (tag) counts.set(tag, (counts.get(tag) || 0) + 1); }
     const agEl = b.querySelector('.ag');
-    if (agEl) {
+    const machines = floorChips(b, agents);
+    if (agEl && !machines) {
       const summary = [...counts].map(([k, n]) => (n > 1 ? `${k} ${n}` : k)).join(' · ');
       agEl.textContent = summary;
       agEl.hidden = !summary;
@@ -107,7 +109,7 @@ export function renderFloorStats(hud, office) {
     const ping = hud.pings.get(f);
     b.classList.toggle('ping', ping === 'activity');
     b.classList.toggle('alert', ping === 'error');
-    b.setAttribute('aria-label', `${f.number} ${f.label}, ${agents.length}${asking ? `, ${t.askBadge(approving, asking)}` : ''}`);
+    b.setAttribute('aria-label', `${f.number} ${f.label}, ${agents.length}${asking ? `, ${t.askBadge(approving, asking)}` : ''}${machines}`);
   }
 }
 
