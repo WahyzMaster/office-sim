@@ -95,6 +95,7 @@ export function installFleet(office, hud) {
   const machine = create('select', bar);
   const provider = create('select', bar);
   const local = create('button', bar);
+  toggle.after(local);
   provider.id = 'fleet-provider';
   machine.id = 'fleet-machine';
   const panel = create('section', root);
@@ -127,8 +128,8 @@ export function installFleet(office, hud) {
     hud.el.insp.querySelector('[data-act=follow]').focus();
   }
   for (const button of [toggle, local, reveal]) button.className = 'ghost';
-  const roster = create('div', panel);
   const agents = create('div', panel);
+  const roster = create('div', panel);
   toggle.setAttribute('aria-controls', panel.id);
   const announcement = create('span', bar);
   announcement.className = 'fleet-status';
@@ -137,7 +138,7 @@ export function installFleet(office, hud) {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
   }
-  show(!window.matchMedia('(max-width:720px)').matches);
+  show(true);
   toggle.onclick = () => {
     const open = panel.hidden || !!office.selected || !hud.el.log.hidden;
     office.select(null);
@@ -303,7 +304,7 @@ export function installFleet(office, hud) {
       (machine.value || machine.options[0].text) + ' / ' + (names[provider.value] || provider.options[0].text);
     const subs = rows.filter((a) => a.sub).length;
     summary.textContent =
-      rows.length - subs + tr(' main · ', ' 메인 · ') + subs + tr(' subagents', ' 하위 에이전트') + ' · ' + stats(rows);
+      rows.length - subs + tr(' main · ', ' 메인 · ') + subs + tr(subs === 1 ? ' subagent' : ' subagents', ' 하위 에이전트') + ' · ' + stats(rows);
     summary.title = tr(
       'Estimated input / output from observed events for visible sessions. A dash means missing data.',
       '표시된 세션의 이벤트 기반 추정 입력 / 출력. 자료가 없으면 — 로 표시합니다.',
@@ -370,7 +371,7 @@ export function installFleet(office, hud) {
             (a.sub ? tr(' · subagent', ' · 하위') : '') +
             ' · ' +
             labels[a.state] +
-            (a.last ? ' · ' + a.last : '') +
+            (a.last ? tr(' · Last tool ', ' · 최근 도구 ') + a.last : '') +
             ' · ' +
             a.open +
             tr(' open', ' 실행 중'),

@@ -3,7 +3,6 @@ export const fleetStyle = `
 .fleet .controls > :is(#source,#tail,#speed,#llm-filter,label[for="interval"]),
 .fleet #observe, .fleet:has(#log:not([hidden])) #fleet-panel,
 .fleet:has(#inspector:not([hidden])) :is(#log,#fleet-panel) {display:none!important}
-.fleet :is(button,select,#log-list li):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .fleet #inspector dd {overflow-wrap:anywhere}
 .fleet .controls {min-width:0;max-width:100%}
 .fleet .controls :is(button,select) {min-height:36px;max-width:100%;font: 500 13px var(--font-ui);cursor:pointer}
@@ -36,12 +35,18 @@ body:has(#hud.fleet) #replay-scrubber {display:none!important}
 #fleet-panel .machine-chip {margin-right:6px}
 .fleet .fl .ag[data-chips] {display:flex;gap:3px;flex-wrap:wrap;white-space:normal}
 .fleet .fl .ag .machine-chip {padding:1px 3px}
+.anchor:has(.tag[data-waiting=true]) {z-index:20}
+.tag[data-waiting=true] {background:var(--ask);color:var(--ask-ink);border-color:var(--ask-line)}
+.tag:has(.machine-chip) :is(.ab,span) {font-size:11px}
 .tag:has(.machine-chip) {padding-left:3px;border-radius:7px;gap:4px}
 .tag:has(.machine-chip) :is(i,b), .tag.compact:not(:hover,:focus) span {display:none}
 @media(max-width:720px){
 body:has(#hud.fleet) .sign, .tag:has(.machine-chip) span {display:none}
 .fleet .fl:not(.all) {min-width:175px}
-.fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:41dvh;padding:12px}
+.fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:31dvh;padding:12px}
+.fleet #fleet-panel h2 {font-size:15px;margin:0 0 6px}
+.fleet #fleet-panel p {font-size:13px;margin:4px 0 8px}
+.fleet #fleet-panel button {padding:6px 8px}
 .fleet .controls :is(button,select) {min-height:44px}
 .fleet .bar {max-height:33dvh;overflow:auto}
 #hud.fleet #inspector {grid-column:1;grid-row:4;width:100%;max-height:40dvh}

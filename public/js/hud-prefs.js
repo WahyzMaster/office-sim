@@ -74,7 +74,7 @@ export function renderFloorNav(hud, office) {
     nav.append(b);
     return b;
   };
-  const all = make('all', t.allNo, t.allName);
+  const all = make('all', t.allNo, hud.fleet ? (hud.lang === 'ko' ? '모든 층' : 'All floors') : t.allName);
   all.setAttribute('aria-pressed', String(office.overview));
   all.classList.add('all');
   for (const f of [...office.floors].reverse()) {

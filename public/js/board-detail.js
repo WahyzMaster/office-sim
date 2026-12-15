@@ -253,7 +253,9 @@ export function installBoardDetail({ office, hud, stage, canvas } = {}) {
       const emp = q('empty');
       emp.hidden = false;
       const ko = hud?.lang === 'ko';
-      const unavailable = ko ? '계획 내용은 원본 기기에서 확인하세요.' : 'View the checklist on the source machine.';
+      const machine = hud?.fleet?.rows.get(activeOwner)?.machine;
+      const unavailable = ko ? `계획 내용은 ${machine || '원본 기기'}에서만 확인할 수 있습니다.`
+        : `Checklists stay on ${machine || 'the source machine'}.`;
       const count = activeFloor.agents?.size ?? 0;
       emp.replaceChildren(el('strong', '', hud?.fleet ? unavailable : t.emptyTitle),
         el('span', '', hud?.fleet ? (ko ? `이 층의 에이전트 ${count}명` : `Agents on this floor · ${count}`) : t.emptySub));
