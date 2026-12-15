@@ -1,6 +1,6 @@
 {
   "name": "office-sim",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Shows the AI coding agents running on your computer (Claude Code, Codex, Grok Build, Antigravity) as characters in a local 3D office, so one browser tab tells you what each of them is doing.",
   "license": "MIT",
   "type": "module",
@@ -29,6 +29,7 @@
     "src/",
     "public/",
     "skills/",
+    "docs/FLEET.md",
     "scripts/install-skill.mjs",
     "README.md",
     "README.ko.md",

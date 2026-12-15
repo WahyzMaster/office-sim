@@ -4,11 +4,17 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+## 0.13.0
+
+Fleet is opt-in. Start with the [setup guide](docs/FLEET.md) to connect machines over Tailscale. The default office stays local.
+
 - Fleet shares Local’s appearance, camera, capture, inspection and activity controls. Filtered waits can be revealed and new waits can trigger opt-in browser alerts. A closed question no longer counts as waiting while another tool runs.
 
 - Fleet can now group explicitly linked projects across machines on one floor. Machine badges identify characters, waiting sessions and floors while filters keep each session separate.
 
 ### Fixed
+
+- Piping `office-sim --help` now preserves the complete option list.
 
 - Guarded all delegated click and `window` `keydown` `e.target.closest(...)` calls in `public/js/hud.js` so synthetic or non-Element targets never throw (`GLO-1250`).
 - Closed open synthetic hook tools with `abandoned` in `src/hooks-bridge.mjs` when transcript tracking takes over a Claude Code session.

@@ -49,3 +49,10 @@ test('bin/office-sim.mjs: --help prints the usage, a bad option is reported with
   assert.equal(bad.status, 2);
   assert.ok(bad.stderr.startsWith('office-sim: unknown option: --nope\n\nUsage: office-sim'), bad.stderr);
 });
+
+test('piping help through a shell preserves all options', { skip: process.platform === 'win32' }, () => {
+  const result = spawnSync('sh', ['-c', '"$1" "$2" --help | cat', 'help', process.execPath, BIN],
+    { encoding: 'utf8', timeout: 10000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, USAGE);
+});
