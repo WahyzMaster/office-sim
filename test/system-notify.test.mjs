@@ -113,6 +113,43 @@ describe('System Notifications — Zero-Injection Native Dispatch (macOS & Windo
 });
 
 describe('System Notifications — Decision 2 Anti-Noise Rules & Event Classification', () => {
+  it('alerts once per open approval even for two tools in the same second', () => {
+    let clock = 0;
+    const notifier = new SystemNotifier({ enabled: true, platform: 'linux', now: () => clock });
+    const event = (type, toolUseId, fields) => notifier.observeEvent({ type, sessionId: SID_MAIN, toolUseId, ...fields });
+    event('tool_start', 'first', { tool: 'Bash' });
+    event('tool_start', 'second', { tool: 'Bash' });
+    assert.equal(event('tool_wait', 'first', { waiting: true })?.category, 'ask');
+    clock += 500;
+    assert.equal(event('tool_wait', 'second', { waiting: true })?.category, 'ask');
+    clock += 5000;
+    assert.equal(event('tool_wait', 'first', { waiting: true }), null);
+    event('tool_end', 'first', { ok: true });
+    assert.equal(event('tool_start', 'first', { tool: 'ExitPlanMode' })?.category, 'ask');
+    clock += 5000;
+    assert.equal(event('tool_start', 'first', { tool: 'ExitPlanMode' }), null);
+    assert.equal(notifier.sentCount, 3);
+  });
+
+  it('keeps the cooldown for approval signals without an open tool', () => {
+    const notifier = new SystemNotifier({ enabled: true, platform: 'linux', now: () => 1000 });
+    const wait = { type: 'tool_wait', sessionId: SID_MAIN, waiting: true };
+    assert.equal(notifier.observeEvent(wait)?.category, 'ask');
+    assert.equal(notifier.observeEvent(wait), null);
+  });
+
+  it('keeps a replayed approval silent until it clears', () => {
+    const notifier = new SystemNotifier({ enabled: true, platform: 'linux', ready: false });
+    const tool = { sessionId: SID_MAIN, toolUseId: 'open' };
+    const wait = { ...tool, type: 'tool_wait', waiting: true };
+    notifier.observeEvent({ ...tool, type: 'tool_start', tool: 'Bash' });
+    notifier.observeEvent(wait);
+    notifier.setReady();
+    assert.equal(notifier.observeEvent(wait), null);
+    notifier.observeEvent({ ...wait, waiting: false });
+    assert.equal(notifier.observeEvent(wait)?.category, 'ask');
+  });
+
   it('Rule 1: ignores routine mid-turn tool_end failures by default, but fires when tool_error is opted in', () => {
     let clock = 10_000;
     const sent = [];

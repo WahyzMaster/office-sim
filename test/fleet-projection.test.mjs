@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { projector, valid } from '../src/fleet/projection.mjs';
+import { toolStartOf } from '../src/adapters/grok/records.mjs';
+import { startFields } from '../src/core/session-items.mjs';
+
+test('Fleet distinguishes Grok plan approval from ordinary questions', () => {
+  const sessionId = 'example';
+  const events = [{ type: 'session', sessionId, agent: 'grok' }];
+  const store = { snapshot: () => ({ events }), subscribe() {} };
+  const project = projector({ id: 'one' }, store, { decorate: x => x });
+  for (const [tool, wait] of [['ask_user_question', 'question'], ['exit_plan_mode', 'plan']]) {
+    events[1] = { type: 'tool_start', sessionId, ...startFields(tool, toolStartOf(tool, {})).fields };
+    assert.equal(project().sessions[0].wait, wait);
+  }
+});
 
 test('fleet keeps safe basenames and approval state without exposing transcript data', () => {
   const events = [

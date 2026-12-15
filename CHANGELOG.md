@@ -4,6 +4,8 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+- Native alerts now announce each open tool request once, even when the same agent needs two approvals seconds apart. Fleet identifies Grok plan approvals separately from questions.
+
 - **Fleet desktop alerts** can watch every reporting machine from the local macOS or Windows server, even after the Fleet tab closes. Your choice survives server restarts. Alerts group new waits and omit project and agent details.
 
 - **Needs you** and the tab title count waits across all monitored agents and projects. Local lists outstanding requests above activity and shows provider coverage. Fleet can narrow its roster to one project, reveal a hidden request and restore the previous filters. Escape returns keyboard focus to the roster.
