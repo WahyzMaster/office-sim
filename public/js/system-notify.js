@@ -18,7 +18,6 @@ const DONE_REASONS = new Set(['end_turn', 'wrap_up', 'stop_hook']);
 
 export const NOTIFY_TEXT = Object.freeze({
   ko: Object.freeze({
-    btnOn: '알림 켜짐',
     btnOff: '알림 꺼짐',
     btnTitle: 'macOS · Windows 시스템 알림 및 브라우저 알림 전환 (단축키 N)',
     askTitle: (name, floor) => `${name} (${floor}) · 응답 대기`,
@@ -29,7 +28,6 @@ export const NOTIFY_TEXT = Object.freeze({
     doneFallback: '턴 작업을 마쳤어요',
   }),
   en: Object.freeze({
-    btnOn: 'Notify On',
     btnOff: 'Notify Off',
     btnTitle: 'Toggle macOS / Windows native & browser notifications (Shortcut N)',
     askTitle: (name, floor) => `${name} (${floor}) · Input Needed`,
@@ -72,12 +70,20 @@ export function classifyBrowserNotifyEvent(ev, agent, lang = 'ko') {
     };
   }
 
-  if (ev.type === 'tool_wait') {
+  if (ev.type === 'tool_wait' || ev.type === 'approval_request') {
     if (ev.waiting === false) return null;
     return {
       category: 'ask',
       title: t.askTitle(name, floor),
       body: String(ev.question || ev.summary || ev.tool || t.askFallback).slice(0, 140),
+    };
+  }
+
+  if (ev.type === 'tool_end' && ev.ok === false) {
+    return {
+      category: 'tool_error',
+      title: t.errTitle(name, floor),
+      body: String(ev.summary || ev.tool || t.errFallback).slice(0, 140),
     };
   }
 
@@ -171,68 +177,175 @@ export function installSystemNotifications({
     }
   }
 
+  let saving = false, saveFailed = false, loadFailed = false, browserFailed = false;
+  let desktop, desktopBtn, desktopSaving = false, desktopSaveFailed = false;
+  const usingDesktop = () => desktop?.enabled && !desktop.failed;
+  function applyDesktop(status) {
+    if (!summary || desktopSaving || !btn) return;
+    desktop = status;
+    if (desktop && !desktopBtn) {
+      desktopBtn = doc.createElement('button');
+      desktopBtn.type = 'button';
+      desktopBtn.id = 'fleet-desktop';
+      desktopBtn.className = 'ghost';
+      btn.after(desktopBtn);
+      desktopBtn.addEventListener('click', async () => {
+        if (desktopSaving || !desktop) return;
+        desktopSaving = true;
+        desktopSaveFailed = false;
+        renderButton();
+        try {
+          const enabled = !desktop.enabled;
+          const res = await fetchFn('/api/fleet/alerts', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled, lang: hud.lang }), signal: AbortSignal.timeout(5000),
+          });
+          if (!res.ok) throw Error('fleet alerts');
+          const data = await res.json();
+          if (data?.enabled !== enabled) throw Error('fleet alerts');
+          desktop = data;
+        } catch {
+          desktopSaveFailed = true;
+        } finally {
+          desktopSaving = false;
+          renderButton();
+        }
+      });
+    }
+    renderButton();
+  }
+  let categories = ['ask', 'error', 'done'];
+  let nativeFailed = false;
+  const note = doc?.getElementById?.('notify-status');
   function renderButton() {
     if (!btn) return;
     const t = notifyText(hud?.lang);
-    btn.textContent = enabled ? t.btnOn : t.btnOff;
-    btn.title = summary ? (hud.lang === 'ko' ? '이 탭에서 새 응답 대기 브라우저 알림' : 'Browser alerts for new waits in this tab') : t.btnTitle;
+    const tr = (en, ko) => hud?.lang === 'ko' ? ko : en;
+    const native = serverSupported && serverEnabled && !nativeFailed;
+    const allowed = win?.Notification?.permission === 'granted' && !browserFailed;
+    let name = summary ? tr('Tab alerts off', '탭 알림 꺼짐') : t.btnOff;
+    let message = '';
+    if (desktopBtn) {
+      desktopBtn.hidden = !desktop;
+      btn.hidden = !!usingDesktop();
+      desktopBtn.disabled = desktopSaving;
+      desktopBtn.textContent = desktopSaving ? tr('Saving…', '저장 중…')
+        : desktop?.failed ? tr('Fleet desktop alerts failed', '전체 기기 시스템 알림 실패')
+        : desktop?.enabled ? tr('Fleet desktop alerts on', '전체 기기 시스템 알림 켜짐')
+          : tr('Fleet desktop alerts off', '전체 기기 시스템 알림 꺼짐');
+      desktopBtn.setAttribute('aria-pressed', String(!!desktop?.enabled));
+      desktopBtn.title = tr('Get alerts here for new waits on every machine, even with all tabs closed. Resets on server restart.',
+        '탭을 닫아도 이 컴퓨터에서 모든 기기의 새 응답 대기를 알립니다. 서버 재시작 시 꺼집니다.');
+      desktopBtn.setAttribute('aria-description', desktopBtn.title);
+    }
+    if (saving) name = tr('Saving alerts…', '알림 저장 중…');
+    else if (saveFailed || loadFailed) {
+      name = loadFailed ? tr('Check alert status', '알림 상태 확인') : tr('Alerts not saved', '알림 저장 실패');
+      message = tr('Check the server and retry.', '서버를 확인한 뒤 다시 시도하세요.');
+    } else if (enabled && !usingDesktop()) {
+      if (native) name = tr('Native alerts', '시스템 알림');
+      else if (allowed) name = summary ? tr('Tab alerts · waits', '탭 알림 · 응답 대기') : tr('Browser alerts', '브라우저 알림');
+      else {
+        name = tr('Alerts blocked', '알림 차단됨');
+        message = win?.Notification && !browserFailed
+          ? tr('Allow notifications in site settings.', '사이트 설정에서 알림을 허용하세요.')
+          : tr('Check browser notification support.', '브라우저 알림 지원 여부를 확인하세요.');
+      }
+      if (nativeFailed) message = tr('Native alert failed. Retrying on next event. ', '시스템 알림 실패. 다음 이벤트에 재시도합니다. ') + message;
+    }
+    if (desktopSaveFailed) message = tr('Desktop alert setting not saved. Check the server and retry.', '시스템 알림 설정 저장 실패. 서버를 확인하고 다시 시도하세요.');
+    else if (desktop?.failed) message = tr('Fleet desktop alert failed. Retrying on the next wait.', '전체 기기 알림 실패. 다음 응답 대기에 재시도합니다.');
+    btn.textContent = name;
+    btn.title = summary ? tr('New waits across all filters while this tab is hidden. Resets on reload (N).', '이 탭이 숨겨져 있을 때 모든 새 응답 대기 알림. 새로고침하면 꺼집니다 (N).')
+      : t.btnTitle + ' · ' + categories.join(', ');
     btn.setAttribute('aria-pressed', String(enabled));
-    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-label', name);
+    btn.setAttribute('aria-description', btn.title);
+    if (note) {
+      note.hidden = !message;
+      note.textContent = message;
+    }
+  }
+
+  function remember(value) {
+    enabled = value;
+    if (!summary) {
+      writeStoredNotify(storage, value);
+      if (hud?.prefs) hud.prefs.notify = value;
+    }
+  }
+
+  function serverStatus(data) {
+    loadFailed = false;
+    serverEnabled = Boolean(data.enabled);
+    nativeFailed = Boolean(data.supported && data.nativeOk === false);
+    serverSupported = Boolean(data.supported);
+    if (Array.isArray(data.categories)) categories = data.categories;
   }
 
   async function syncToServer({ test = false } = {}) {
-    if (summary || !isLive() || typeof fetchFn !== 'function') return;
+    if (summary || !isLive() || typeof fetchFn !== 'function' || saving) return;
+    saving = true;
+    renderButton();
     try {
       const res = await fetchFn('/api/notify', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ enabled, categories: ['ask', 'error', 'done'], test }),
+        body: JSON.stringify({ enabled, test }),
       });
-      if (res?.ok) {
-        const data = await res.json();
-        serverSupported = Boolean(data?.supported);
-        serverEnabled = Boolean(data?.enabled);
-      }
+      if (!res?.ok) throw Error('notify');
+      serverStatus(await res.json());
+      saveFailed = serverEnabled !== enabled;
     } catch {
-      // Offline or demo mode
+      saveFailed = true;
+    } finally {
+      saving = false;
+      renderButton();
     }
   }
 
+  let touched = false;
   async function initFromServer() {
     if (summary || !isLive() || typeof fetchFn !== 'function') return;
     try {
       const res = await fetchFn('/api/notify');
-      if (!res?.ok) return;
+      if (!res?.ok) throw Error('notify');
       const data = await res.json();
-      serverSupported = Boolean(data?.supported);
-      serverEnabled = Boolean(data?.enabled);
-      if (serverEnabled && !enabled) {
-        enabled = true;
-        writeStoredNotify(storage, true);
-        renderButton();
-      } else if (enabled && !serverEnabled) {
-        await syncToServer({ test: false });
-      }
+      if (touched) return;
+      serverStatus(data);
+      if (serverEnabled && !enabled) remember(true);
+      else if (enabled && !serverEnabled) await syncToServer();
     } catch {
-      // Demo mode or offline
+      if (!touched) loadFailed = true;
     }
+    renderButton();
   }
 
   function toggleNotify() {
-    enabled = !enabled;
+    if (saving || usingDesktop()) return enabled;
+    if (loadFailed) {
+      void initFromServer();
+      return enabled;
+    }
+    touched = true;
+    if (!saveFailed) remember(!enabled);
+    saveFailed = browserFailed = false;
     if (summary && !enabled) clearMissing(summary.rows);
-    if (!summary) writeStoredNotify(storage, enabled);
     renderButton();
-    if (enabled && win?.Notification && win.Notification.permission === 'default') {
+    if (enabled && win?.Notification?.permission === 'default' && (!serverSupported || nativeFailed)) {
       try {
-        win.Notification.requestPermission()?.catch?.(() => {});
+        Promise.resolve(win.Notification.requestPermission()).then(renderButton, renderButton);
       } catch {
-        // Ignore older callback-based Notification implementations
+        browserFailed = true;
+        renderButton();
       }
     }
     void syncToServer({ test: enabled });
     return enabled;
   }
+
+  doc?.addEventListener?.('visibilitychange', renderButton);
+  win?.addEventListener?.('focus', renderButton);
 
   btn?.addEventListener?.('click', () => { toggleNotify(); });
 
@@ -248,8 +361,8 @@ export function installSystemNotifications({
     }
   });
 
-  function dispatch(ev) {
-    if (!ev || ev.replay || ev.demo) return;
+  function dispatch(ev, fallback = null) {
+    if (!ev || ev.replay || ev.demo || usingDesktop()) return;
     const sid = ev.sessionId;
     if (ev.type === 'user' || ev.type === 'prompt' || ev.type === 'thinking' || ev.type === 'say' || ev.type === 'tool_start') {
       if (sid) turnNotifiedBySid.delete(sid);
@@ -259,21 +372,21 @@ export function installSystemNotifications({
       enabled,
       permission,
       docHidden: Boolean(doc?.hidden),
-      serverNativeSupported: serverSupported,
+      serverNativeSupported: serverSupported && !fallback,
       serverNativeEnabled: serverEnabled,
     })) {
       return;
     }
     const agent = sid ? office.agents?.get?.(sid) : null;
-    const item = classifyBrowserNotifyEvent(ev, summary ? null : agent, hud?.lang);
-    if (!item) return;
+    const item = fallback ?? classifyBrowserNotifyEvent(ev, summary ? null : agent, hud?.lang);
+    if (!item || !categories.includes(item.category)) return;
     if (item.category === 'done' && sid) {
       if (turnNotifiedBySid.has(sid)) return;
       turnNotifiedBySid.add(sid);
     }
     const key = `${sid || 'global'}:${item.category}`;
     const now = Date.now();
-    if (now - (lastNotifyAt.get(key) ?? -Infinity) < 4000) return;
+    if (now - (lastNotifyAt.get(key) ?? -Infinity) < (item.category === 'error' ? 15000 : 4000)) return;
     lastNotifyAt.set(key, now);
 
     try {
@@ -282,12 +395,20 @@ export function installSystemNotifications({
         tag: `office-sim-${sid || 'agent'}-${item.category}`,
       });
       if (summary) pending.set(sid, n);
+      n.onerror = () => {
+        if (summary && pending.get(sid) !== n) return;
+        browserFailed = true;
+        lastNotifyAt.delete(key);
+        renderButton();
+      };
       n.onclick = () => {
-        if (summary && (pending.get(sid) !== n || !summary.rows.get(sid)?.wait || office.agents.get(sid) !== agent)) return;
+        if (summary && (pending.get(sid) !== n || !(summary.allRows ?? summary.rows).get(sid)?.wait)) return;
         win?.focus?.();
+        if (summary?.reveal) return summary.reveal(sid);
+        if (agent) hud?.revealAgent?.(agent);
         if (agent) {
           if (agent.floor?.index !== office.focusIndex || office.overview) office.focus?.(agent.floor.index);
-          office.select?.(agent, summary ? { focusPan: true, silent: true } : { focusPan: true });
+          office.select?.(agent, { focusPan: true, silent: true });
         }
         if (!summary && sid && isLive() && typeof fetchFn === 'function') {
           fetchFn('/api/focus-terminal', {
@@ -298,7 +419,9 @@ export function installSystemNotifications({
         }
       };
     } catch {
-      // Ignore browser notification errors
+      lastNotifyAt.delete(key);
+      browserFailed = true;
+      renderButton();
     }
   }
 
@@ -312,7 +435,19 @@ export function installSystemNotifications({
 
   return {
     get enabled() { return enabled; },
-    dispatch, clearMissing, toggleNotify,
+    dispatch, clearMissing, toggleNotify, applyDesktop,
+    applyStatus(data) {
+      if (summary || saving || !data) return;
+      serverStatus(data);
+      if (!saveFailed && enabled !== serverEnabled) remember(serverEnabled);
+      renderButton();
+      if (data.fallback) {
+        const { category, sessionId } = data.fallback;
+        const t = notifyText(hud?.lang);
+        const body = category === 'ask' ? t.askFallback : category === 'done' ? t.doneFallback : t.errFallback;
+        dispatch({ sessionId }, { category, title: 'Office Sim', body });
+      }
+    },
     renderButton,
     syncToServer,
   };

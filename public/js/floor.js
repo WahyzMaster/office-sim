@@ -69,6 +69,8 @@ export class Floor {
     // 기하·재질은 모듈에서 함께 쓰는 것이라 여기서 dispose 하지 않는다.
     this.archGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
     this.archGroup.clear();
+    this.rackDetails ??= new THREE.Group();
+    this.rackDetails.clear();
     const ag = this.archGroup;
     this.doors = buildThemeGround(ag, theme);
     if (theme === 'palace') {
@@ -84,7 +86,8 @@ export class Floor {
     } else {
       buildArchive(ag);
       buildDev(ag);
-      this.leds = buildServer(ag);
+      ag.add(this.rackDetails);
+      this.leds = buildServer(ag, this.rackDetails);
       this.globe = buildResearch(ag);
       buildMeeting(ag, this.board);
       buildDesk(ag);

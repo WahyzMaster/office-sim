@@ -90,6 +90,7 @@ const STYLE_CSS = `
   font: 500 11.5px/1.2 var(--font-ui, sans-serif);
   cursor: pointer;
 }
+.controls[data-more="collapsed"] :is(label[for="room-theme"],#capture-clip,#toggle-overlay,#color-theme,#sound-toggle,#toggle-legend),
 .controls[data-more="collapsed"] label[for="interval"],
 .controls[data-more="collapsed"] label[for="char-theme"],
 .controls[data-more="collapsed"] label[for="posture-mode"],
@@ -97,6 +98,35 @@ const STYLE_CSS = `
 .controls[data-more="collapsed"] label[for="voice-mode"],
 .controls[data-more="collapsed"] label[for="control-preset"] {
   display: none;
+}
+#hud:has(.controls[data-more=collapsed]) #inspector :is([data-act=motion],[data-act=pet]),
+#hud:has(.controls[data-more=collapsed]) #inspector :is(dd:has(select[data-sel]),dt:has(+dd select[data-sel])),
+#hud:has(#coverage:not([hidden])) #sub { display:none }
+#coverage {font-size:13px}
+#coverage summary {cursor:pointer;color:var(--accent)}
+#coverage span {display:block;white-space:pre-line;line-height:1.6}
+#notify-status {font-size:13px;color:var(--fg);background:var(--muted-bg);padding:4px 8px;border-radius:6px}
+#hud :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#hud .controls :is(button,select) {min-height:32px}
+#log[hidden], #log-list li[hidden] {display:none}
+#inspector[data-waiting=false] dl {order:1}
+#hud #log-empty {margin:4px 14px 12px;font-size:13px;color:var(--muted)}
+#log:has(#log-list li:not([hidden])) #log-empty {display:none}
+#wait-list:not(:empty) {padding:10px;display:grid;gap:6px;overflow:auto;max-height:54%}
+#wait-list button, #inspector[data-waiting=true] dd[data-row=activity] {
+  background:var(--ask);color:var(--ask-ink);font:400 14px/1.4 var(--font-ui);padding:8px;overflow-wrap:anywhere
+}
+#wait-list button {text-align:left;border:1px solid var(--ask-line);border-radius:8px;cursor:pointer;min-height:44px}
+#wait-list button:hover {border-color:var(--accent)}
+#wait-list strong {display:block;font-size:13px}
+@media(max-width:720px) {
+  #hud .controls :is(button,select), #hud #inspector :is(button,select), #hud #coverage summary {min-height:44px;min-width:44px}
+  #hud #coverage summary {line-height:44px}
+  #hud .controls[data-more=collapsed] #pip-open {display:none}
+  #hud .controls {gap:5px}
+  #hud #floors {max-height:13dvh}
+  #hud:not(.fleet) #log {max-height:38dvh}
+  #hud .bar {max-height:40dvh}
 }
 `;
 

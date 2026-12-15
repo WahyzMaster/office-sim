@@ -1,4 +1,5 @@
 import { floorChips } from './fleet-badges.js';
+import { waitsOnHuman } from './needs-you.js';
 // HUD labels, storage prefs, replay formatting, and panel DOM rendering helpers.
 import { CHARACTER_CATALOG, isLlmVisible, uiText } from './rooms.js';
 
@@ -93,8 +94,10 @@ export function renderFloorStats(hud, office) {
     const b = hud.el.floors.querySelector(`[data-i="${f.index}"]`);
     if (!b) continue;
     const agents = [...f.agents].filter((a) => isLlmVisible(a));
-    const asking = agents.filter((a) => hud.fleet ? hud.fleet.rows.get(a.id)?.wait : a.mode === 'ask').length;
-    const approving = agents.filter((a) => hud.fleet ? hud.fleet.rows.get(a.id)?.wait === 'permission' : a.mode === 'ask' && a.current?.approval).length;
+    const waiting = [...f.agents].filter(a => hud.fleet ? hud.fleet.rows.get(a.id)?.wait : waitsOnHuman(a));
+    const asking = waiting.length;
+    const approving = waiting.filter(a => hud.fleet ? hud.fleet.rows.get(a.id)?.wait === 'permission'
+      : [...a.pending.values()].some(it => it.kind === 'ask' && !it.answered && it.approval)).length;
     const counts = new Map();
     for (const a of agents) { const tag = agentBadge(a.agent, a.surface); if (tag) counts.set(tag, (counts.get(tag) || 0) + 1); }
     const agEl = b.querySelector('.ag');
@@ -156,11 +159,11 @@ export function renderInspector(hud, a, office) {
     : t.mode[a.panicT > 0 ? 'panic' : a.mode] || a.mode;
   const agentText = a.agent ? agentLabel(a.agent, a.surface || (a.agent === 'grok' ? 'cli' : '')) : '-';
   const rows = hud.fleet ? hud.fleet.details(a) : [
+    ['activity', t.rows.activity, wait?.question || a.activity],
+    ['status', t.rows.status, mode],
     ['project', t.rows.project, `${a.floor.number} · ${a.floor.label}`],
     ['agent', t.rows.agent, a.isSub ? `${agentText} · ${t.subBadge(a.agentType)}` : agentText],
     ['branch', t.rows.branch, a.worktree ? `${a.branch || '-'} (${t.worktreeBadge(a.worktree)})` : a.branch || '-'],
-    ['status', t.rows.status, mode],
-    ['activity', t.rows.activity, wait?.question || a.activity],
     ['queue', t.rows.queue, t.queueCount(a.queue.length)],
   ];
   const dl = box.querySelector('dl');

@@ -31,6 +31,17 @@ test('buildTheme: every room theme builds through Floor.rebuildTheme with two do
   }
 });
 
+test('overview can omit rack detail without losing all active LEDs or retaining old props', () => {
+  const floor = makeFloor();
+  for (const theme of ['studio', 'office']) {
+    buildTheme(theme, floor);
+    assert.equal(floor.rackDetails.children.length, 76);
+    assert.equal(floor.leds.filter(led => !floor.rackDetails.children.includes(led)).length, 8);
+    buildTheme('palace', floor);
+    assert.equal(floor.rackDetails.children.length, 0);
+  }
+});
+
 test('Floor.rebuildTheme disposes the instance buffers of the previous build before clearing it', () => {
   const floor = makeFloor();
   const first = buildTheme('studio', floor);

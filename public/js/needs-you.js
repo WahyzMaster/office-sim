@@ -24,7 +24,7 @@ const TEXT = Object.freeze({
   }),
 });
 
-/** The chip's strings for a language: `chip(n)` (the visible label) and `hint(n)` (tooltip and aria-label). */
+/** The chip's strings for a language: `chip(n)` (the visible label) and `hint(n)` (description). */
 export const needsYouText = (lang) => TEXT[langOf(lang)];
 
 /** True when the character has an ask nobody answered yet: an open question, a plan approval, or a permission wait. */
@@ -88,7 +88,10 @@ export function installNeedsYou({ office, hud = null, doc = globalThis.document,
   if (!office || !doc?.createElement) return null;
   const demoIds = new Set();
   let list = [];
-  let shown = null; // "<count>|<lang>" the chip shows now
+  let shown = null;
+  let queueKey;
+  const queue = doc.getElementById?.('wait-list');
+  const fleet = hud?.fleet;
   let queued = false;
 
   if (doc.head && !doc.getElementById?.('needs-you-style')) {
@@ -109,18 +112,24 @@ export function installNeedsYou({ office, hud = null, doc = globalThis.document,
   else (doc.querySelector?.('.bar .controls') ?? doc.getElementById?.('hud') ?? doc.body)?.appendChild?.(chip);
 
   function refresh() {
-    list = waitingAgents(office.agents?.values?.(), { demoIds, visible });
+    list = fleet?.allRows
+      ? [...fleet.allRows.values()].filter(r => r.wait).map(r => office.agents.get(r.id) ?? r)
+      : waitingAgents(office.agents?.values?.(), { demoIds });
+    const hidden = !fleet && visible ? list.filter(a => !visible(a)).length : 0;
+    if (queue && !fleet) renderQueue();
     const n = list.length;
     const title = needsYouTitle(n);
     if (doc.title !== title) doc.title = title;
-    const key = `${n}|${hud?.lang ?? ''}`;
+    const key = `${n}|${hidden}|${hud?.lang ?? ''}`;
     if (key !== shown) {
       shown = key;
       const t = needsYouText(hud?.lang);
       chip.hidden = n === 0;
-      label.textContent = t.chip(n);
+      const outside = hud?.lang === 'ko' ? `필터 밖 ${hidden}명` : `${hidden} hidden`;
+      label.textContent = t.chip(n) + (hidden ? ' · ' + outside : '');
       chip.title = t.hint(n);
-      chip.setAttribute('aria-label', t.hint(n));
+      chip.setAttribute('aria-label', label.textContent);
+      chip.setAttribute('aria-description', t.hint(n));
     }
     return n;
   }
@@ -139,6 +148,13 @@ export function installNeedsYou({ office, hud = null, doc = globalThis.document,
     refresh();
     const next = nextWaiting(list, office.selected);
     if (!next) return null;
+    return selectWait(next);
+  }
+
+  function selectWait(next) {
+    if (fleet) return fleet.reveal(next.id);
+    hud?.revealAgent?.(next);
+    refresh();
     if (next.floor && (next.floor.index !== office.focusIndex || office.overview)) office.focus?.(next.floor.index);
     office.select?.(next, { focusPan: true, silent: true });
     return next;
@@ -160,6 +176,35 @@ export function installNeedsYou({ office, hud = null, doc = globalThis.document,
       schedule();
     };
   }
+  function renderQueue() {
+    const rows = list.map(a => {
+      const ask = [...a.pending.values()].find(it => it.kind === 'ask' && !it.answered);
+      const detail = ask.question || (ask.approval ? (hud.lang === 'ko' ? '권한 승인' : 'Permission') : a.activity);
+      return [a.id, a.floor.label + ' · ' + a.name, detail];
+    });
+    const key = JSON.stringify(rows);
+    if (queueKey === key) return;
+    queueKey = key;
+    const focused = doc.activeElement?.dataset?.waitId;
+    queue.replaceChildren(...rows.map(([id, name, detail]) => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.dataset.waitId = id;
+      const title = doc.createElement('strong');
+      title.textContent = name;
+      b.append(title, doc.createTextNode(detail || ''));
+      b.onclick = () => {
+        const a = office.agents.get(id);
+        if (waitsOnHuman(a)) selectWait(a);
+      };
+      return b;
+    }));
+    if (focused) ([...queue.children].find(b => b.dataset.waitId === focused) ?? hud.el.logBtn).focus();
+  }
+
+  if (fleet) fleet.refreshWaits = refresh;
+  hud?.el?.llmFilter?.addEventListener?.('click', refresh);
+  doc.getElementById?.('restore-provider')?.addEventListener?.('click', refresh);
   chip.addEventListener('click', cycle);
   doc.getElementById?.('lang-toggle')?.addEventListener?.('click', refresh);
   win?.setInterval?.(refresh, 1000);

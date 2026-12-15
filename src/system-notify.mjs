@@ -204,6 +204,7 @@ export class SystemNotifier {
     now = () => Date.now(),
     ready = true,
     onNotify = null,
+    onNativeStatus = null,
   } = {}) {
     const parsed = parseNotifyArg(enabled ? categories : false);
     this.enabled = Boolean(enabled);
@@ -215,6 +216,8 @@ export class SystemNotifier {
     this.now = now;
     this.ready = Boolean(ready);
     this.onNotify = typeof onNotify === 'function' ? onNotify : null;
+    this.nativeOk = null;
+    this.onNativeStatus = onNativeStatus;
     this.sessions = new Map(); // sessionId -> { name, projectLabel, agent, isSubagent, turnNotified, lastByCat, lastApiErrorAt }
     this.openTools = new Map(); // `${sessionId}|${toolUseId}` -> { tool, summary }
     this.sentCount = 0;
@@ -226,6 +229,7 @@ export class SystemNotifier {
       categories: [...this.categories],
       platform: this.platform,
       supported: this.platform === 'darwin' || this.platform === 'win32',
+      nativeOk: this.nativeOk,
       sentCount: this.sentCount,
     };
   }
@@ -418,11 +422,19 @@ export class SystemNotifier {
     this.sentCount += 1;
 
     this.onNotify?.(candidate);
-    void dispatchNativeNotification(candidate, {
-      platform: this.platform,
-      execFileFn: this.execFileFn,
-    });
+    if (this.platform === 'darwin' || this.platform === 'win32') void this.deliver(candidate);
     return candidate;
+  }
+
+  async deliver(item, test = false) {
+    const result = await dispatchNativeNotification(item, this);
+    const recovered = result.ok && this.nativeOk === false;
+    this.nativeOk = result.ok;
+    // Tests report through the POST response. Only live failures need a browser retry.
+    if (this.enabled && !test && (!result.ok || recovered)) {
+      this.onNativeStatus?.(result.ok ? null : { sessionId: item.sessionId, category: item.category });
+    }
+    return result;
   }
 
   async sendTestNotification() {
@@ -431,13 +443,10 @@ export class SystemNotifier {
       sessionId: 'test',
       title: 'Office Sim · Notifications Active',
       subtitle: 'System Notification Test',
-      body: 'Alerts for input needed, errors, and completed turns are enabled.',
+      body: 'Office Sim can send desktop notifications.',
       sound: 'Glass',
     };
     this.onNotify?.(sample);
-    return dispatchNativeNotification(sample, {
-      platform: this.platform,
-      execFileFn: this.execFileFn,
-    });
+    return this.deliver(sample, true);
   }
 }

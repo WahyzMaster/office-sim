@@ -19,6 +19,7 @@ export const fleetStyle = `
 .fleet .fl .ag .machine-chip {font-size:11px}
 .fleet #fleet-panel {grid-column:3;grid-row:2/4;align-self:start;max-height:100%;overflow:auto;width:min(350px,34vw);padding:16px;box-sizing:border-box;font-size:14px;line-height:1.5;background:var(--panel-solid);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;overscroll-behavior:contain}
 #fleet-panel h2 {font:600 18px/1.4 var(--font-ui);letter-spacing:0;color:var(--fg)}
+#fleet-project {background:var(--panel-solid);color:var(--fg);padding:6px;border:1px solid var(--line);border-radius:7px;width:100%;font:600 15px var(--font-ui);min-height:44px}
 #fleet-panel p {text-wrap:pretty;margin:6px 0 12px}
 
 #fleet-panel div {display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
@@ -43,15 +44,16 @@ body:has(#hud.fleet) #replay-scrubber {display:none!important}
 @media(max-width:720px){
 body:has(#hud.fleet) .sign, .tag:has(.machine-chip) span {display:none}
 .fleet .fl:not(.all) {min-width:175px}
-.fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:31dvh;padding:12px}
+.fleet #fleet-panel {grid-column:1;grid-row:4;width:100%;max-height:43dvh;padding:10px}
 .fleet #fleet-panel h2 {font-size:15px;margin:0 0 6px}
 .fleet #fleet-panel p {font-size:13px;margin:4px 0 8px}
 .fleet #fleet-panel button {padding:6px 8px}
+.fleet #fleet-panel button[data-waiting=true] span {font-size:12px}
 .fleet .controls :is(button,select) {min-height:44px}
 .fleet .bar {max-height:33dvh;overflow:auto}
 #hud.fleet #inspector {grid-column:1;grid-row:4;width:100%;max-height:40dvh}
 #hud.fleet:has(#legend:not([hidden])) :is(#inspector,#fleet-panel,#log) {display:none!important}
-.fleet .controls[data-more=collapsed] :is(#room-theme,#color-theme,#sound-toggle,#notify-toggle,#toggle-legend,#toggle-log,#pip-open,label[for=room-theme]) {display:none}
+.fleet .controls[data-more=collapsed] :is(#toggle-log,#pip-open) {display:none}
 .fleet #legend {max-height:42dvh}
 .fleet #floors {max-height:12dvh}
 }`;

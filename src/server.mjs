@@ -343,7 +343,10 @@ export async function start(options = {}) {
     onStatus: () => httpLayer?.broadcastConfig(),
     onSeek: () => httpLayer?.broadcastSnapshot({ reset: true }),
     // 늦게 켜진 grok / codex 루트는 관찰 상태(available, agents)를 바꾼다: 열린 페이지에 바로 알린다
-    onEnabled: (id) => { if (observe && OBSERVED.includes(id)) httpLayer?.broadcastObserve(observe.status()); },
+    onEnabled: (id) => {
+      httpLayer?.broadcastConfig();
+      if (observe && OBSERVED.includes(id)) httpLayer?.broadcastObserve(observe.status());
+    },
   });
   // 기록 관찰 (observe-spec): observeDir 이 있을 때만 켠다. 없으면 /observe 경로도 observe 메시지도 없다 (예전 그대로).
   if (opts.observeDir) {
@@ -353,6 +356,7 @@ export async function start(options = {}) {
   }
   const replayRunner = opts.replay ? group.runners[0] : null;
   const config = () => ({
+    ...(!replayRunner && { coverage: { active: group.ids, missing: group.waiting.map(w => w.id) } }),
     ...(fleetConfig && { fleet: true }), intervalMs: opts.intervalMs, activeMinutes: opts.activeMinutes, ...(replayRunner ? { replay: replayRunner.replayStatus() } : {}),
   });
   const token = opts.auth ? newToken() : null; // 프로세스 안에서만 만든다 (argv/env 는 다른 사용자에게 보인다)

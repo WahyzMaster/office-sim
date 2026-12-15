@@ -136,6 +136,8 @@ export function layoutFloors(office, opts = {}) {
     f.goalY = f.index * (office.overview ? EXPLODE_GAP : FLOOR_GAP);
     const d = floorDetail(f.index, office.focusIndex, office.overview, load);
     f.group.visible = d.visible;
+    // At overview scale a single LED pair per rack still shows activity.
+    if (f.rackDetails) f.rackDetails.visible = !office.overview || d.shadows;
     f.group.matrixWorldAutoUpdate = d.visible;
     f.animate = d.animate;
     if (f.shadows !== d.shadows) f.setShadows(d.shadows);

@@ -22,6 +22,12 @@ test('floorDetail: the overview draws every floor in full', () => {
   for (const i of [0, 5, 9]) assert.deepEqual(floorDetail(i, 2, true), FULL);
 });
 
+test('ten-floor overview keeps labels and motion while dropping distant shadows', () => {
+  const load = { floorCount: 10, agentCount: 60 };
+  assert.deepEqual(floorDetail(0, 0, true, load), { ...FULL, shadows: false });
+  assert.deepEqual(floorDetail(0, 0, false, load), FULL);
+});
+
 test('floorDetail: 10 floors focused on 1F -> one floor drawn, nine skipped', () => {
   const d = Array.from({ length: 10 }, (_, i) => floorDetail(i, 0, false));
   assert.equal(d.filter((x) => x.visible).length, 1);

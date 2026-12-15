@@ -316,7 +316,7 @@ test('Independent selections and custom LLM-to-character mapping (llmCharMap + p
   assert.deepEqual(COLOR_THEMES, ['system', 'light', 'dark']);
   assert.equal(setColorTheme('dark'), 'dark');
   assert.equal(colorThemeOf('invalid'), 'system');
-  assert.deepEqual(LLM_FILTERS, ['all', 'claude-code', 'codex', 'grok', 'antigravity']);
+  assert.deepEqual(LLM_FILTERS, ['all', 'claude-code', 'codex', 'grok', 'antigravity', 'gemini-cli']);
   setLlmFilter('codex');
   assert.equal(isLlmVisible({ agent: 'codex' }), true);
   assert.equal(isLlmVisible({ agent: 'claude-code' }), false);

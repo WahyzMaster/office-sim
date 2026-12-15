@@ -8,7 +8,7 @@ export function floorDetail(index, focusIndex, overview, load = null) {
   const heavy = agentCount >= 64 || floorCount >= 12;
   const extreme = agentCount >= 100 || floorCount >= 20;
   if (overview) {
-    return { visible: true, labels: !extreme, shadows: !heavy, animate: true };
+    return { visible: true, labels: !extreme, shadows: !heavy && floorCount < 10, animate: true };
   }
   if (index === focusIndex) {
     return { visible: true, labels: true, shadows: agentCount < 160, animate: true };
