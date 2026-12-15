@@ -189,8 +189,8 @@ export class Hud {
     const narrow = window.matchMedia('(max-width: 720px)').matches;
     const toggle = (btn, panel, key, fallback) => {
       const apply = (open) => { btn.setAttribute('aria-pressed', String(open)); panel.hidden = !open; };
-      apply(prefs[key] ?? fallback);
-      btn.addEventListener('click', () => { const open = btn.getAttribute('aria-pressed') !== 'true'; apply(open); prefs[key] = open; save(); });
+      apply(this.fleet ? false : prefs[key] ?? fallback);
+      btn.addEventListener('click', () => { const open = btn.getAttribute('aria-pressed') !== 'true'; apply(open); if (this.fleet) return; prefs[key] = open; save(); });
     };
     toggle(el.logBtn, el.log, 'log', !narrow);
     toggle(el.legendBtn, el.legend, 'legend', false);
@@ -221,6 +221,7 @@ export class Hud {
       if (closestEl(e.target, 'input, textarea, select, [contenteditable]')) return;
       if ((e.metaKey || e.ctrlKey) && ['+', '=', '-', '_'].includes(e.key)) { e.preventDefault(); office.stage.zoomBy?.(e.key === '-' || e.key === '_' ? 1 / 1.2 : 1.2); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'Space' && e.target?.tagName === 'BUTTON') return;
       if (e.code === 'Space') { e.preventDefault(); office.stage.setSpaceDown?.(true); return; }
       const k = e.key.toLowerCase();
       if (e.shiftKey && this.controlPreset === 'map' && k.startsWith('arrow')) {

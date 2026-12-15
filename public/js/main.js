@@ -54,6 +54,7 @@ const benchCfg = parseBenchConfig(window.location.search, window.location.hash);
 const benchMode = benchCfg.enabled;
 const fleetMode = local && !benchMode && location.hash === '#fleet';
 if (fleetMode) {
+  hud.fleet = { rows: new Map() };
   hud.setLive(true);
 } else if (benchMode) {
   const { BenchSource } = await import('./bench.js');
@@ -109,14 +110,15 @@ installStaticText({ hud });
 // 데모 모드(호스팅 페이지, #demo, 서버 없음)에서는 /api/notify, /api/flywheel, /api/recap/review, /api/focus-terminal 을
 // 부르지 않는다: 부를 서버가 없다
 const isLive = () => source instanceof LiveSource;
-if (!fleetMode) {
+{
   installShareControls({ stage, hud });
   const extras = installAgentExtras({ stage, office, hud, THREE, isLive });
-  installSystemNotifications({ office, hud, isLive });
-  installFlywheelPanel({ hud, source, isLive, labs });
+  const alerts = installSystemNotifications({ office, hud, isLive });
+  if (fleetMode) Object.assign(hud.fleet, { alerts, extras });
+  else installFlywheelPanel({ hud, source, isLive, labs });
   installSimMotives({ office, hud, extras, THREE });
   const overlays = installSimOverlays({ office, hud, extras, THREE, labs });
-  const flywheelViz = installSimFlywheelViz({ office, hud, source, overlays, THREE, isLive, labs });
+  const flywheelViz = !fleetMode && installSimFlywheelViz({ office, hud, source, overlays, THREE, isLive, labs });
   installSimAdvisor({ office, hud, extras, overlays, flywheelViz });
 }
 const needsYou = installNeedsYou({ office, hud });

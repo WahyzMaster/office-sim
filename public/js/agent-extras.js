@@ -268,6 +268,7 @@ export function installAgentExtras({
 
   const syncAgentVisuals = (agent) => {
     if (!agent) return;
+    if (hud.fleet) return;
     attach3DContextRing(agent, THREE);
     const m = ensureMetrics(agent.id);
     const summary = formatMetricsSummary(m, agent.name, agent.floor?.label || 'Global');
@@ -295,7 +296,7 @@ export function installAgentExtras({
   const origOnEvent = office.onEvent.bind(office);
   office.onEvent = (ev) => {
     origOnEvent(ev);
-    if (!ev?.sessionId) return;
+    if (hud.fleet || !ev?.sessionId) return;
     if (ev.demo) demoSids.add(ev.sessionId);
     else if (ev.type === 'session') demoSids.delete(ev.sessionId);
     const m = ensureMetrics(ev.sessionId);
@@ -332,7 +333,7 @@ export function installAgentExtras({
   // Wrap office.select to clear unreviewed badge on review
   const origSelect = office.select.bind(office);
   office.select = (a, opts) => {
-    if (a) {
+    if (a && !hud.fleet) {
       const m = ensureMetrics(a.id);
       if (m.unreviewedDone) {
         m.unreviewedDone = false;
@@ -348,10 +349,11 @@ export function installAgentExtras({
     }
     origSelect(a, opts);
     if (a) renderInspectorExtras(a);
+    else if (hud.fleet) hud.el.insp.querySelector('.recap-box')?.remove();
   };
 
   async function requestTerminalFocus(agent) {
-    if (!agent) return { ok: false };
+    if (!agent || hud.fleet) return { ok: false };
     const t = extrasText(hud.lang);
     try {
       const res = !serverKnows(agent.id) ? null : await fetchFn('/api/focus-terminal', {
@@ -376,7 +378,7 @@ export function installAgentExtras({
     const header = insp.querySelector('header');
     if (header) {
       let focusBtn = header.querySelector('[data-act="focus-tty"]');
-      if (!focusBtn) {
+      if (!focusBtn && !hud.fleet) {
         focusBtn = doc.createElement('button');
         focusBtn.type = 'button';
         focusBtn.className = 'ghost';
@@ -384,8 +386,8 @@ export function installAgentExtras({
         focusBtn.addEventListener('click', () => { if (office.selected) void requestTerminalFocus(office.selected); });
         header.insertBefore(focusBtn, header.querySelector('[data-act="close"]'));
       }
-      focusBtn.textContent = t.focusBtn;
-      focusBtn.title = t.focusTitle;
+      if (focusBtn) focusBtn.textContent = t.focusBtn;
+      if (focusBtn) focusBtn.title = t.focusTitle;
 
       let recapBtn = header.querySelector('[data-act="recap"]');
       if (!recapBtn) {
@@ -399,15 +401,14 @@ export function installAgentExtras({
         });
         header.insertBefore(recapBtn, header.querySelector('[data-act="close"]'));
       }
-      recapBtn.textContent = t.recapBtn;
-      recapBtn.title = t.recapTitle;
+      recapBtn.textContent = hud.fleet ? (hud.lang === 'ko' ? '요약 (M)' : 'Summary (M)') : t.recapBtn;
+      recapBtn.title = hud.fleet ? recapBtn.textContent : t.recapTitle;
       recapBtn.setAttribute('aria-pressed', String(recapVisible));
     }
 
-    const m = ensureMetrics(agent.id);
-    const summary = formatMetricsSummary(m, agent.name, agent.floor?.label || 'Global');
+    const summary = hud.fleet ? { markdown: hud.fleet.recap(agent) } : formatMetricsSummary(ensureMetrics(agent.id), agent.name, agent.floor?.label || 'Global');
     const dl = insp.querySelector('dl');
-    if (dl) {
+    if (dl && !hud.fleet) {
       const upsertRow = (key, label, value) => {
         let dd = dl.querySelector(`dd[data-row="${key}"]`);
         let dt = dd?.previousElementSibling;
@@ -472,7 +473,7 @@ export function installAgentExtras({
     if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 't' && office.selected) {
+    if (k === 't' && office.selected && !hud.fleet) {
       e.preventDefault();
       void requestTerminalFocus(office.selected);
     } else if (k === 'm' && office.selected) {

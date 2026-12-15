@@ -151,7 +151,7 @@ export class Office {
       default:
         break;
     }
-    if (line) {
+    if (line && !(ev.replay && this.hud.fleet)) {
       a.note(line, kind);
       if (!ev.replay) this.hud.log(a, line, kind);
       this.hud.ping(a.floor, kind);

@@ -74,7 +74,7 @@ export function renderFloorNav(hud, office) {
     nav.append(b);
     return b;
   };
-  const all = make('all', t.allNo, t.allName);
+  const all = make('all', t.allNo, hud.fleet ? (hud.lang === 'ko' ? '모든 층' : 'All floors') : t.allName);
   all.setAttribute('aria-pressed', String(office.overview));
   all.classList.add('all');
   for (const f of [...office.floors].reverse()) {
@@ -93,8 +93,8 @@ export function renderFloorStats(hud, office) {
     const b = hud.el.floors.querySelector(`[data-i="${f.index}"]`);
     if (!b) continue;
     const agents = [...f.agents].filter((a) => isLlmVisible(a));
-    const asking = agents.filter((a) => a.mode === 'ask').length;
-    const approving = agents.filter((a) => a.mode === 'ask' && a.current?.approval).length;
+    const asking = agents.filter((a) => hud.fleet ? hud.fleet.rows.get(a.id)?.wait : a.mode === 'ask').length;
+    const approving = agents.filter((a) => hud.fleet ? hud.fleet.rows.get(a.id)?.wait === 'permission' : a.mode === 'ask' && a.current?.approval).length;
     const counts = new Map();
     for (const a of agents) { const tag = agentBadge(a.agent, a.surface); if (tag) counts.set(tag, (counts.get(tag) || 0) + 1); }
     const agEl = b.querySelector('.ag');
@@ -117,6 +117,14 @@ export function renderLogEntry(hud, agent, text, kind) {
   const li = Object.assign(document.createElement('li'), { hidden: !isLlmVisible(agent), innerHTML: '<time></time><i></i><b></b><span></span>' });
   li.dataset.kind = kind || '';
   li.dataset.sid = agent.id;
+  li.tabIndex = 0;
+  li.setAttribute('role', 'button');
+  li.onkeydown = (event) => {
+    if (!['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    li.click();
+  };
   li.querySelector('time').textContent = timeStr(new Date());
   li.querySelector('i').style.background = agent.color;
   const badge = agent.agent ? ` · ${agentBadge(agent.agent, agent.surface)}` : '';
@@ -128,7 +136,16 @@ export function renderLogEntry(hud, agent, text, kind) {
 
 export function renderInspector(hud, a, office) {
   const box = hud.el.insp;
-  if (!a) { box.hidden = true; delete box.dataset.sid; return; }
+  if (!a) {
+    box.hidden = true;
+    delete box.dataset.sid;
+    if (hud.fleet) {
+      box.querySelector('h2').textContent = '';
+      box.querySelector('dl').replaceChildren();
+      box.querySelector('ol').replaceChildren();
+    }
+    return;
+  }
   const t = uiText(hud.lang);
   box.hidden = false;
   box.querySelector('.dot').style.background = a.color;
@@ -138,7 +155,7 @@ export function renderInspector(hud, a, office) {
   const mode = wait ? (wait.approval ? t.mode.approval : t.mode.ask) : a.path.length ? t.mode.moving : a.mode === 'ask' && a.current?.approval ? t.mode.approval
     : t.mode[a.panicT > 0 ? 'panic' : a.mode] || a.mode;
   const agentText = a.agent ? agentLabel(a.agent, a.surface || (a.agent === 'grok' ? 'cli' : '')) : '-';
-  const rows = [
+  const rows = hud.fleet ? hud.fleet.details(a) : [
     ['project', t.rows.project, `${a.floor.number} · ${a.floor.label}`],
     ['agent', t.rows.agent, a.isSub ? `${agentText} · ${t.subBadge(a.agentType)}` : agentText],
     ['branch', t.rows.branch, a.worktree ? `${a.branch || '-'} (${t.worktreeBadge(a.worktree)})` : a.branch || '-'],
@@ -157,6 +174,7 @@ export function renderInspector(hud, a, office) {
     const addSelectRow = (key, label, opts, value, onChange) => {
       const dd = document.createElement('dd');
       const sel = Object.assign(document.createElement('select'), { value: value || 'auto' }); sel.dataset.sel = key;
+      sel.setAttribute('aria-label', label);
       sel.replaceChildren(...opts.map(([k, text]) => Object.assign(document.createElement('option'), { value: k, textContent: text })));
       sel.value = value || 'auto';
       sel.addEventListener('change', () => onChange(sel.value));
@@ -172,10 +190,11 @@ export function renderInspector(hud, a, office) {
   const syncSel = (sel, val) => { if (sel && globalThis.document?.activeElement !== sel && sel.value !== val) sel.value = val; };
   for (const [k, v] of [['charOverride', a.charOverride], ['postureOverride', a.postureOverride], ['motionOverride', a.motionOverride]]) syncSel(dl.querySelector(`select[data-sel="${k}"]`), v || 'auto');
   syncSel(motionSel, a.motionOverride || 'auto');
-  const histKey = `${a.history.length}:${a.history[0]?.at?.getTime?.() || 0}`;
+  const history = hud.fleet ? hud.fleet.history(a.id) : a.history;
+  const histKey = `${hud.lang}:${history.length}:${history[0]?.at?.getTime?.() || 0}`;
   if (box.dataset.histKey !== histKey) {
     box.dataset.histKey = histKey;
-    box.querySelector('ol').replaceChildren(...a.history.slice(0, 7).map((h) => {
+    box.querySelector('ol').replaceChildren(...history.slice(0, 7).map((h) => {
       const li = Object.assign(document.createElement('li'), { innerHTML: '<time></time><span></span>' });
       li.dataset.kind = h.kind; li.querySelector('time').textContent = timeStr(h.at); li.querySelector('span').textContent = h.text;
       return li;

@@ -207,7 +207,7 @@ export function installSimAdvisor({
       meta.replaceChildren();
       const starsSpan = doc.createElement('span');
       starsSpan.textContent = p.starString;
-      meta.appendChild(starsSpan);
+      if (!hud?.fleet) meta.appendChild(starsSpan);
       if (p.planTotal > 0) {
         const pSpan = doc.createElement('span');
         pSpan.className = 'sim-floor-p';

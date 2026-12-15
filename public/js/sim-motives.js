@@ -397,10 +397,10 @@ export function installSimMotives({
     if (agents.length < 2) return;
     const lead = agents.find((a) => !a.isSub) || agents[0];
     for (const sub of agents) {
-      if (sub === lead) continue;
+      if (sub === lead && !hud?.fleet) continue;
       const ms = motivesBySid.get(sub.id);
       if (!sub.isSub && !ms?.parentSessionId) continue;
-      const parent = (ms?.parentSessionId && office.agents.get(ms.parentSessionId)) || lead;
+      const parent = hud?.fleet ? office.agents.get(sub.parentId) : (ms?.parentSessionId && office.agents.get(ms.parentSessionId)) || lead;
       if (!parent || parent.floor !== floor) continue;
       const p0 = parent.group.position;
       const p2 = sub.group.position;
@@ -421,7 +421,7 @@ export function installSimMotives({
     const origOnEvent = office.onEvent.bind(office);
     office.onEvent = (ev) => {
       origOnEvent(ev);
-      if (!ev?.sessionId) return;
+      if (hud?.fleet || !ev?.sessionId) return;
       const ms = ensureMotive(ev.sessionId);
       const prevYield = ms.lastYield;
       applyEventToMotives(ms, ev);
@@ -435,7 +435,7 @@ export function installSimMotives({
     const origSelect = office.select.bind(office);
     office.select = (a, opts) => {
       origSelect(a, opts);
-      if (a) renderInspectorMotives(a);
+      if (a && !hud?.fleet) renderInspectorMotives(a);
     };
 
     const origUpdate = office.update.bind(office);
@@ -459,7 +459,7 @@ export function installSimMotives({
   }
 
   doc?.getElementById?.('lang-toggle')?.addEventListener?.('click', () => {
-    if (office?.selected) renderInspectorMotives(office.selected);
+    if (!hud?.fleet && office?.selected) renderInspectorMotives(office.selected);
   });
 
   return { motivesBySid, renderInspectorMotives, ensureMotive };

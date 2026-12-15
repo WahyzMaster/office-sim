@@ -59,6 +59,12 @@ tailscale serve --bg --https=8443 http://127.0.0.1:4748
 
 Open the local office, choose **Fleet**, or bookmark `http://127.0.0.1:4747/#fleet`. An existing fleet-enabled default instance can be reopened with plain `office-sim`. Choose **Local** to return to the ordinary office. Filter by machine or agent. **Needs you** locates outstanding questions and approvals. Respond on the source machine.
 
+Choose **Tune** for cast, camera, sound and recording controls on narrow screens. **Clip** records the canvas. Shift-click saves a PNG. Check the visible labels before streaming your screen. Click a roster row or **Needs you** to inspect and follow an agent. A separate button reveals waits outside the current filters and restores those filters on a second click.
+
+**Activity Log** records changes observed while sessions are visible, up to 80 entries in memory. Times indicate when the viewer noticed a change. A cleared wait says nothing about the decision. **M** previews a copyable summary. **B** shows the floor and directs you to the source for checklist details. Terminal focus, native alerts and review actions stay local.
+
+**Notify** (**N**) starts off per Fleet tab. Allow browser notifications to receive generic alerts for newly observed waits in a background tab. Initial snapshots and reconnects are silent. The browser can group matching alerts by tag. If permission is denied, use **Needs you**.
+
 - **Reporting** includes fresh empty sources. The denominator includes every configured source and this machine. Activity is inferred from an open tool or activity within 30 seconds. Waits take priority. An attached but quiet session is idle. The roster shows the last report age.
 - **Retrying** keeps a previous report for up to ten seconds. **No recent report** removes its sessions from live totals. Check that the device is awake, Serve targets 4748 and the pinned address and certificate are current. A machine that has never reported shows no age.
 - **Access denied** clears previous data. Check the source's readers and restart after key changes. **Invalid report** can indicate a version or identity mismatch. **Incomplete** indicates startup, a scan or attachment error, or too many sessions. Check local health and configured roots. Missing adapters are not evidence that there is no work on that machine.

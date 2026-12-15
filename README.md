@@ -92,6 +92,8 @@ Several agents in several terminals means their state is spread over tabs: one i
 
 Use [Fleet setup](docs/FLEET.md) to enroll machines with `--fleet-config <file>`. Select **Fleet** in the local office on any enrolled viewer to see live agents, waits, project names, safe tool labels and estimated input/output tokens. Stale machines stay visible and drop out of totals after ten seconds. Only a dedicated read-only summary is shared. Keep port 4747 private.
 
+Choose **Tune** for appearance and capture controls. Select an agent to follow it, press **M** for a summary, or enable **Notify** for new waits in this tab. Respond on the source machine.
+
 [Shared floors and badges](docs/FLEET.md#share-a-project-floor-and-identify-machines) let agents on different machines work on the same project floor. Matching names alone never combine projects.
 
 ## FAQ

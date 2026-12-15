@@ -38,6 +38,7 @@ export function tagCharacters(office, rows, badges) {
     const tag = agent.tagEl;
     tag.querySelector('.machine-chip')?.remove();
     tag.prepend(machineChip(row.machine, agent.machineBadge));
+    tag.dataset.waiting = String(!!row.wait);
     tag.title = agent.name;
     tag.classList.toggle('compact', agent.floor.agents.size > 5);
   }
