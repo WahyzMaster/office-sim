@@ -458,7 +458,7 @@ test('Hud.inspect preserves <select> dropdown elements across periodic refreshes
 });
 
 test('Fleet snapshots leave both floors silent until an observed change', async () => {
-  const { sceneTool, observeChanges } = await import('../public/js/fleet.js');
+  const { sceneTool, observeFleet } = await import('../public/js/fleet.js');
   const { waitsOnHuman } = await import('../public/js/needs-you.js');
   const { office, a } = setup('a');
   const b = setup('b').a;
@@ -468,14 +468,16 @@ test('Fleet snapshots leave both floors silent until an observed change', async 
   office.byKey.set(b.floor.key, b.floor);
   const pings = [];
   office.hud = { ...HUD, fleet: {}, ping: f => pings.push(f.key) };
-  const rows = [a, b].map(agent => ({ id: agent.id, open: 1, last: 'AskUserQuestion', wait: null }));
+  const rows = [a, b].map(agent => ({ id: agent.id, machine: 'pc', open: 1, last: 'AskUserQuestion', wait: null }));
   const snapshot = () => office.applySnapshot(rows.flatMap(row => [
     { type: 'session', sessionId: row.id, project: office.agents.get(row.id).floor.key },
     { type: 'tool_start', sessionId: row.id, ...sceneTool(row) },
   ]));
   snapshot();
   assert.equal(waitsOnHuman(a), false);
-  const before = {...rows[0]};
+  const sources = [{ id: 'pc', status: 'reporting', age: 0, generation: 'g' }];
+  const ping = row => office.hud.ping(office.agents.get(row.id).floor, 'activity');
+  const before = observeFleet(null, sources, structuredClone(rows), ping);
   for (const wait of ['permission', 'plan', 'question']) {
     rows[0].wait = wait;
     snapshot();
@@ -484,7 +486,6 @@ test('Fleet snapshots leave both floors silent until an observed change', async 
     assert.equal(a.pending.size, 1);
   }
   assert.deepEqual(pings, []);
-  assert.deepEqual(observeChanges(office.hud, a, before, rows[0]), ['question']);
-  assert.deepEqual(observeChanges(office.hud, b, rows[1], rows[1]), []);
+  observeFleet(before, sources, rows, ping);
   assert.deepEqual(pings, ['p']);
 });

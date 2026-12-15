@@ -15,7 +15,7 @@ test('fleet separates peer reads, guarded viewer and local controls', async (t) 
   const config = { id: 'mac', host: 'mac.example.ts.net', port: 0, readers: [key], peers: [] };
   fs.writeFileSync(file, JSON.stringify(config), { mode: 0o600 });
   const { fleetConfig } = parseArgs(['--fleet-config', file]);
-  const opts = { root, port: 0, fleetConfig };
+  const opts = { root, port: 0, fleetConfig, notifyOpts: { platform: 'darwin', execFileFn: (_f, _a, _o, done) => done(null) } };
   const app = await start(opts);
   t.after(() => app.close());
   await app.ready;
@@ -24,13 +24,25 @@ test('fleet separates peer reads, guarded viewer and local controls', async (t) 
   const headers = { authorization: 'Bearer ' + key };
   assert.equal((await fetch(url)).status, 401);
   assert.equal((await fetch(url, { headers })).status, 200);
-  for (const p of ['/events', '/state', '/api/fleet/v1', '/v1/snapshot?extra']) {
+  for (const p of ['/events', '/state', '/api/fleet/v1', '/api/fleet/alerts', '/v1/snapshot?extra']) {
     assert.equal((await fetch(peer + p, { headers })).status, 404);
   }
   const local = app.url + 'api/fleet/v1';
   assert.equal((await fetch(local, { headers: { origin: 'https://example.org' } })).status, 403);
   const result = await (await fetch(local)).json();
   assert.equal(result.machines[0].status, 'reporting');
+  assert.deepEqual(result.desktopAlerts, { enabled: false, failed: false });
+  const alerts = app.url + 'api/fleet/alerts';
+  const post = (enabled, headers = {}) => fetch(alerts, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ enabled }),
+  });
+  assert.equal((await post(true, { origin: 'https://example.org' })).status, 403);
+  assert.equal((await post(true, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await post('yes')).status, 400);
+  assert.equal((await post(true)).status, 200);
+  assert.equal((await (await fetch(local)).json()).desktopAlerts.enabled, true);
+  assert.equal(app.notifier.enabled, false);
+  assert.equal((await (await post(false)).json()).enabled, false);
   assert.ok(!JSON.stringify(result).includes(key));
   await app.close();
   fs.writeFileSync(
@@ -65,6 +77,7 @@ test('real synthetic log reaches both summaries but local token gate still appli
   await app.ready;
   const url = new URL('/api/fleet/v1', app.url);
   assert.equal((await fetch(url)).status, 401);
+  assert.equal((await fetch(new URL('/api/fleet/alerts', app.url), { method: 'POST' })).status, 401);
   const res = await fetch(app.url, { redirect: 'manual' });
   const cookie = res.headers.get('set-cookie').split(';')[0];
   const local = await (await fetch(url, { headers: { cookie } })).json();

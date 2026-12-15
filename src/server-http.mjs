@@ -5,6 +5,7 @@ import { cspCache, crossSiteFetch, createAuth } from './server-guard.mjs';
 import { HooksBridge } from './hooks-bridge.mjs';
 import { SessionRecapTracker } from './session-recap.mjs';
 import { SystemNotifier } from './system-notify.mjs';
+import { createFleetAlerts } from './fleet/alerts.mjs';
 import { FlywheelControl } from './flywheel/control.mjs';
 import { pageHead, PAGE_TAIL } from './page-shell.mjs';
 import { MIN_INTERVAL, MAX_INTERVAL, validInterval, createJsonBody, handleApiRoute } from './server-routes.mjs';
@@ -22,7 +23,10 @@ const FAVICON_TYPES = Object.freeze({
   '/favicon.png': 'image/png',
   '/favicon.ico': 'image/x-icon',
 });
-const DATA_ROUTES = new Set(['/api/fleet/v1', '/events', '/state', '/config', '/api/replay', '/api/hooks/claude', '/api/focus-terminal', '/api/recap', '/api/recap/review', '/api/notify', '/api/flywheel']); // Sec-Fetch-Site 로 교차 사이트 요청을 거른다
+const DATA_ROUTES = new Set([ // Sec-Fetch-Site 로 교차 사이트 요청을 거른다
+  '/api/fleet/v1', '/api/fleet/alerts', '/events', '/state', '/config', '/api/replay', '/api/hooks/claude',
+  '/api/focus-terminal', '/api/recap', '/api/recap/review', '/api/notify', '/api/flywheel',
+]);
 const OBSERVE_ROUTES = new Set([...DATA_ROUTES, '/observe']); // 기록 관찰이 켜졌을 때만
 const MAX_BUFFERED = 8 * 1024 * 1024; // 느린 클라이언트는 끊고 Last-Event-ID 로 다시 붙게 한다
 
@@ -57,7 +61,10 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
   const dataRoutes = observe ? OBSERVE_ROUTES : DATA_ROUTES;
   const hooks = new HooksBridge({ store, claudeRoot, log }); // Claude Code 훅 -> tool_wait (contract 7.2)
   const recapTracker = new SessionRecapTracker();
-  const notifier = new SystemNotifier(notifyOpts ?? {});
+  const notifier = new SystemNotifier({
+    ...notifyOpts,
+    onNativeStatus: fallback => broadcastConfig({ ...notifier.status(), fallback }),
+  });
   let crossSiteBlocks = 0;
   let droppedClients = 0;
   for (const ev of store.snapshot().events) {
@@ -186,7 +193,7 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
     }
   }
 
-  const broadcastConfig = () => broadcast({ type: 'config', ...currentConfig() });
+  const broadcastConfig = notify => broadcast({ type: 'config', ...currentConfig(), ...(notify && { notify }) });
   const broadcastReplay = (detail = replayRunner?.replayDetail()) => { if (detail) broadcast({ type: 'replay', ...detail }); };
   const broadcastSnapshot = (meta = {}) => { const snap = store.snapshot(); broadcast({ type: 'snapshot', ...meta, events: hooks.decorate(snap.events) }); };
 
@@ -219,6 +226,7 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
   };
 
   let fleet;
+  const desktop = createFleetAlerts(() => fleet.read(), notifier);
   async function route(req, res) {
     if (!hostAllowed(req)) return send(res, 403, 'forbidden');
     const raw = String(req.url ?? '/');
@@ -242,7 +250,17 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
       crossSiteBlocks += 1;
       return send(res, 403, 'cross-site request');
     }
-    if (fleet && raw === '/api/fleet/v1' && m === 'GET') return sendJson(res, 200, fleet.read());
+    if (fleet && raw === '/api/fleet/v1' && m === 'GET') {
+      return sendJson(res, 200, { ...fleet.read(), desktopAlerts: desktop.status() });
+    }
+    if (fleet && raw === '/api/fleet/alerts' && m === 'POST') {
+      const got = await jsonBody(req, res);
+      if (!got) return;
+      if (!desktop.status()) return sendJson(res, 400, { error: 'native alerts unavailable' });
+      if (typeof got.body?.enabled !== 'boolean') return sendJson(res, 400, { error: 'enabled must be a boolean' });
+      desktop.configure(got.body.enabled, got.body.lang);
+      return sendJson(res, 200, desktop.status());
+    }
     const handled = await handleApiRoute(req, res, { rawPath, raw, q, m, isGet }, apiCtx);
     if (handled !== false) return handled;
     if (!isGet) return send(res, 405, 'method not allowed', undefined, { allow: 'GET, HEAD' });
@@ -274,6 +292,7 @@ export function createHttp({ store, publicDir, pingMs, getPort, getConfig, setCo
   }
 
   function closeAll() {
+    desktop.configure(false);
     store.push = origPush;
     void flywheel.close();
     for (const c of [...clients]) {

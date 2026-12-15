@@ -202,6 +202,9 @@ one, and a Claude Code `tool_wait` comes only from the hook route.
 Wire messages on `/events` (each SSE `data:` line is one JSON object, every message has an `id:` line = seq):
 - `{ "type": "snapshot", "events": [ ...events ] }` first message on every connection (or replay, see 6).
 - `{ "type": "config", "intervalMs": n, "activeMinutes": n }` after a config change and right after the snapshot.
+  Live mode includes `coverage: { active, missing }` with provider IDs only. Notification status includes
+  `nativeOk` (null until attempted) when alerts are enabled or toggled. A failed live native command also
+  carries `notify.fallback: { sessionId, category }` on the current stream only, for permitted background tabs.
   In replay mode it also carries `replay: { state, speed, loop, round, progress }` (`state`: `loading` | `playing` |
   `done` | `restart` | `error`; `progress` 0..1 by released lines) and is re-sent when the state changes and at most
   once a second while the progress moves (section 6.1).
@@ -3146,14 +3149,14 @@ format, the Store and the routes are unchanged.
   hidden tab runs none. A character is counted once, however many asks it has.
 - What is not counted: a character of the first-run demo (9.1). The module keeps the ids whose events carry `demo:
   true`, by the rule of 9.1 (a `session` event without the mark makes an id real again), so a question that is part
-  of that demo never shows as waiting. A character the LLM filter hides is not counted either, like in the floor
-  buttons. Everything else the page shows counts, also the characters of the stand-alone demo (`#demo`, the hosted
+  of that demo never shows as waiting. The total includes characters hidden by provider, project or machine
+  filters. Everything else the page shows counts, also the characters of the stand-alone demo (`#demo`, the hosted
   page), of replay mode and of `#bench`: there the count describes the scene on the page.
 - The tab title: `document.title` is `(N) Office Sim` while N characters wait and `Office Sim` (what `office.html`
   starts with) at zero (`needsYouTitle`). The title is not translated.
 - The chip: one `<button id="needs-you" class="chip">`, made by the module and placed right after the source chip
   (`office.html` has no markup for it). It is hidden at zero. Its label is `Needs you N` / `확인 필요 N`, and its
-  tooltip and `aria-label` say in the same language that N characters wait for an answer and that a click goes
+  accessible name matches the visible label including the hidden count. The tooltip and `aria-description` explain that a click goes
   through them (`needsYouText`). A click selects the next waiting character (`nextWaiting`): the one after the
   selected character in the list, around its end, or the first one when the selection is elsewhere. The list is
   ordered by floor, then by arrival. The floor is focused first when the character is on another one or the page is

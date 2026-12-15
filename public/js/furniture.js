@@ -168,15 +168,15 @@ export function buildDev(g) {
   plant(g, 3.35, -2.75, 0.9);
 }
 
-export function buildServer(g) {
+export function buildServer(g, details) {
   const leds = [];
   for (const x of [5.3, 7.1, 8.9, 10.7]) {
     box(g, M.rack, 1.4, 2.4, 1.0, x, 0, -7.3);
     for (let r = 0; r < 7; r++) {
       for (const dx of [-0.4, 0.38]) {
-        leds.push(box(g, M.ledOn, 0.14, 0.05, 0.03, x + dx, 0.38 + r * 0.27, -6.785, false));
+        leds.push(box(r === 3 ? g : details, M.ledOn, 0.14, 0.05, 0.03, x + dx, 0.38 + r * 0.27, -6.785, false));
       }
-      box(g, M.dark, 0.5, 0.012, 0.02, x, 0.36 + r * 0.27, -6.79, false);
+      box(details, M.dark, 0.5, 0.012, 0.02, x, 0.36 + r * 0.27, -6.79, false);
     }
   }
   desk(g, 8, -3.9, 1.5, 0.65);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fleetView, sceneTool, changesSince } from '../public/js/fleet.js';
+import { fleetView, sceneTool, changesSince, observeFleet } from '../public/js/fleet.js';
 import { installSystemNotifications } from '../public/js/system-notify.js';
 
 const base = { id:'s', agent:'codex', label:'Repo', project:'p', wait:null, last:'AskUserQuestion', open:1, calls:3 };
@@ -30,6 +30,52 @@ for (const wait of ['question', 'plan', 'permission']) {
 test('counter deltas reflect only the last interval', () => {
   assert.deepEqual(changesSince(report(base), report({...base,calls:6})), [3]);
   assert.deepEqual(changesSince(report(base), report({...base,calls:1})), []);
+});
+
+test('waits are tracked across all machines, including new sessions after an empty healthy report', () => {
+  const changes = [];
+  let previous;
+  const poll = (sessions, status = 'reporting', generation = 'g', elapsed = 0) => {
+    const machines = [{id:'desktop', status, age:0, generation, sessions},
+      {id:'laptop', status:'reporting', age:0, generation:'g', sessions:[base]}];
+    const { rows, sources } = fleetView(machines, elapsed);
+    previous = observeFleet(previous, sources, rows, (r, change) => changes.push([r.machine, change]));
+  };
+  const wait = { ...base, wait:'permission' };
+  poll([]);
+  poll([wait]);
+  poll([wait]);
+  poll([base]);
+  poll([wait]);
+  assert.deepEqual(changes, [['desktop','permission'], ['desktop','cleared'], ['desktop','permission']]);
+  poll([], 'retrying');
+  poll([wait]);
+  poll([], 'reporting', 'g', 10000);
+  poll([wait]);
+  poll([wait], 'reporting', 'new');
+  previous = null;
+  poll([wait]);
+  assert.equal(changes.length, 3, 'recovery, restarts and initial snapshots are quiet');
+});
+
+test('Fleet clicks reveal a hidden wait and ignore an expired one', () => {
+  const row = report({...base, wait:'question'});
+  const seen = [], notices = [];
+  class Notification {
+    static permission = 'granted';
+    constructor() { notices.push(this); }
+    close() { this.closed = true; }
+  }
+  const fleet = {rows:new Map(), allRows:new Map([[row.id,row]]), reveal:id => seen.push(id)};
+  const ctl = installSystemNotifications({office:{agents:new Map()}, hud:{fleet}, doc:{hidden:true}, win:{Notification}});
+  ctl.toggleNotify();
+  ctl.dispatch({type:'tool_wait', sessionId:row.id, waiting:true});
+  notices[0].onclick();
+  fleet.allRows.clear();
+  ctl.clearMissing(fleet.allRows);
+  notices[0].onclick();
+  assert.deepEqual(seen, [row.id]);
+  assert.equal(notices[0].closed, true);
 });
 
 test('inactive sources and expired reports cannot carry sessions', () => {

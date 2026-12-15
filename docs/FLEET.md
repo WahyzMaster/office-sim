@@ -61,9 +61,20 @@ Open the local office, choose **Fleet**, or bookmark `http://127.0.0.1:4747/#fle
 
 Choose **Tune** for cast, camera, sound and recording controls on narrow screens. **Clip** records the canvas. Shift-click saves a PNG. Check the visible labels before streaming your screen. Click a roster row or **Needs you** to inspect and follow an agent. A separate button reveals waits outside the current filters and restores those filters on a second click.
 
-**Activity Log** records changes observed while sessions are visible, up to 80 entries in memory. Times indicate when the viewer noticed a change. A cleared wait says nothing about the decision. **M** previews a copyable summary. **B** shows the floor and directs you to the source for checklist details. Terminal focus, native alerts and review actions stay local.
+Select a floor or use the project menu to narrow the roster. **All projects** restores the full list for the current machine and agent filters. **Escape** returns from inspection to the selected row.
 
-**Notify** (**N**) starts off per Fleet tab. Allow browser notifications to receive generic alerts for newly observed waits in a background tab. Initial snapshots and reconnects are silent. The browser can group matching alerts by tag. If permission is denied, use **Needs you**.
+**Activity Log** tracks changes across reporting machines, up to 80 entries in memory for current sessions. Clear the machine and agent filters to see hidden entries. Times indicate when the viewer noticed a change. A cleared wait says nothing about the decision. **M** previews a copyable summary. **B** shows the floor and directs you to the source for checklist details. Terminal focus, native alerts and review actions stay local.
+
+## Wait notifications
+
+Both options start off and cover all reporting machines, agents and projects regardless of filters. Initial snapshots, restarts and reconnects are silent. After a healthy report, even an empty one, a new session already waiting triggers an alert. Use **Needs you** for outstanding requests.
+
+- **Fleet desktop alerts** on macOS or Windows run on the viewer computer. Click the button to switch them on or off for this server. One watcher checks every two seconds and groups new waits from the same check into one generic notification. It keeps running when all tabs close, until disabled or the server restarts. Local native `ask` alerts continue to cover this computer when already enabled. The new option leaves Local settings unchanged. If a native command fails, the viewer shows a warning and tries again at the next new wait.
+- **Tab alerts** (**N**) use browser permission and work in a hidden tab. Clicking a browser alert reveals the request. The setting resets on reload. Tab alerts pause while Fleet desktop alerts are active and healthy. A browser may report delivery even when macOS has banners disabled for that browser.
+
+Only the local viewer accepts `POST /api/fleet/alerts` with a boolean `enabled` and optional `lang` (`en` or `ko`). The local `GET /api/fleet/v1` response includes `desktopAlerts` on supported systems. The read-only peer endpoint never exposes these controls or settings.
+
+## Machine status
 
 - **Reporting** includes fresh empty sources. The denominator includes every configured source and this machine. Activity is inferred from an open tool or activity within 30 seconds. Waits take priority. An attached but quiet session is idle. The roster shows the last report age.
 - **Retrying** keeps a previous report for up to ten seconds. **No recent report** removes its sessions from live totals. Check that the device is awake, Serve targets 4748 and the pinned address and certificate are current. A machine that has never reported shows no age.

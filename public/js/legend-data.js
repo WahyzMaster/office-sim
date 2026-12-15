@@ -306,7 +306,7 @@ export const DEFAULT_VOICE_MODE = 'auto';
 export const COLOR_THEMES = Object.freeze(['system', 'light', 'dark']);
 export const DEFAULT_COLOR_THEME = 'system';
 
-export const LLM_FILTERS = Object.freeze(['all', 'claude-code', 'codex', 'grok', 'antigravity']);
+export const LLM_FILTERS = Object.freeze(['all', 'claude-code', 'codex', 'grok', 'antigravity', 'gemini-cli']);
 export const DEFAULT_LLM_FILTER = 'all';
 
 export const LEGEND_HUMANS = Object.freeze([

@@ -4,6 +4,12 @@ Notable changes to Office Sim, written for the people who use it. Releases befor
 
 ## Unreleased
 
+- **Fleet desktop alerts** can watch every reporting machine from the local macOS or Windows server, even after the Fleet tab closes. Enable the option once per server run. Alerts group new waits and omit project and agent details.
+
+- **Needs you** and the tab title count waits across all monitored agents and projects. Local lists outstanding requests above activity and shows provider coverage. Fleet can narrow its roster to one project, reveal a hidden request and restore the previous filters. Escape returns keyboard focus to the roster.
+- Alerts keep their configured categories across toggles and show permission, save and delivery problems. Fleet tab alerts include filtered sessions and new sessions already waiting on a reporting machine. Initial loads and reconnects stay quiet.
+- **Tune** groups appearance and capture controls. Touch targets and shortcut help are larger. Large overviews skip distant shadows and some decorative rack details.
+
 ## 0.13.0
 
 Fleet is opt-in. Start with the [setup guide](docs/FLEET.md) to connect machines over Tailscale. The default office stays local.

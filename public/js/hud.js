@@ -99,7 +99,7 @@ export class Hud {
       this.controlPreset = controlPresetOf(id);
       const spec = uiText(this.lang).controls[this.controlPreset];
       if (el.preset) { el.preset.value = this.controlPreset; el.preset.title = spec.hint; }
-      if (el.legendControls) el.legendControls.textContent = spec.hint;
+      if (el.legendControls) el.legendControls.textContent = spec.hint.split(' · ').join('\n');
       office.stage.setControlPreset?.(this.controlPreset);
     };
     const syncSoundBtn = () => {
@@ -117,6 +117,18 @@ export class Hud {
       if (el.list) for (const li of el.list.children) { const a = office.agents.get(li.dataset.sid); if (a) li.hidden = !isLlmVisible(a); }
       office.refreshVisibility?.();
     };
+    const restore = document.getElementById('restore-provider');
+    this.revealAgent = a => {
+      if (isLlmVisible(a)) return;
+      syncLlmFilter('all');
+      restore.hidden = false;
+    };
+    restore?.addEventListener('click', () => {
+      syncLlmFilter(prefs.llmFilter);
+      restore.hidden = true;
+      if (office.selected && !isLlmVisible(office.selected)) office.select(null);
+      el.llmFilter.querySelector('[aria-pressed=true]')?.focus();
+    });
     const fillSelect = (sel, map, val) => {
       if (!sel) return;
       for (const opt of sel.options) opt.textContent = map(opt.value) || opt.textContent;
@@ -127,6 +139,10 @@ export class Hud {
       this.lang = langOf(langId);
       applyRoomTheme(this.roomTheme, this.lang);
       const t = uiText(this.lang);
+      if (restore) restore.textContent = this.lang === 'ko' ? '필터 복원' : 'Restore filter';
+      const empty = document.getElementById('log-empty');
+      if (empty) empty.textContent = this.lang === 'ko' ? '현재 보기에 새 활동이 없습니다.' : 'No new activity in this view.';
+      this.renderCoverage();
       if (el.langBtn) el.langBtn.textContent = this.lang.toUpperCase();
       if (el.themeLabel) el.themeLabel.textContent = t.themeLabel;
       if (el.charLabel) el.charLabel.textContent = t.charLabel;
@@ -179,7 +195,14 @@ export class Hud {
       prefs.soundOn = this.soundOn;
       save();
     });
-    el.llmFilter?.addEventListener('click', (e) => { const b = closestEl(e.target, 'button'); if (b) { syncLlmFilter(b.dataset.llm); prefs.llmFilter = this.llmFilter; save(); } });
+    el.llmFilter?.addEventListener('click', (e) => {
+      const b = closestEl(e.target, 'button');
+      if (!b) return;
+      if (restore) restore.hidden = true;
+      syncLlmFilter(b.dataset.llm);
+      prefs.llmFilter = this.llmFilter;
+      save();
+    });
     el.colorBtn?.addEventListener('click', () => { this.applyColorScheme(COLOR_THEMES[(COLOR_THEMES.indexOf(this.colorTheme) + 1) % COLOR_THEMES.length]); prefs.colorTheme = this.colorTheme; save(); });
     el.resetCastBtn?.addEventListener('click', () => { this.llmCharMap = resetLlmCharMap(); prefs.llmCharMap = this.llmCharMap; refreshCast(); });
     el.soundBtn?.addEventListener('click', () => { this.soundOn = setSoundEnabled(!this.soundOn); syncSoundBtn(); prefs.soundOn = this.soundOn; save(); });
@@ -258,7 +281,37 @@ export class Hud {
 
   setLive(live) { this.el.speed.hidden = live; this.observe.setLive(live); }
 
+  renderCoverage() {
+    if (!this.coverage) return;
+    const { active, missing } = this.coverage;
+    const details = document.getElementById('coverage');
+    const ko = this.lang === 'ko';
+    const disabled = [];
+    for (const b of this.el.llmFilter.querySelectorAll('button')) {
+      const id = b.dataset.llm;
+      if (id === 'all') continue;
+      b.hidden = !active.includes(id);
+      if (b.hidden && !missing.includes(id)) disabled.push(id);
+    }
+    if (this.llmFilter !== 'all' && !active.includes(this.llmFilter)) this.el.llmFilter.querySelector('[data-llm="all"]').click();
+    details.hidden = false;
+    const list = ids => ids.map(id => agentLabel(id)).join(', ') || '—';
+    const windowLabel = ko ? `최근 ${this.activeMinutes}분` : `Last ${this.activeMinutes} min`;
+    const warning = missing.length ? (ko ? ` · 미연결 ${missing.length}` : ` · ${missing.length} unavailable`) : '';
+    details.querySelector('summary').textContent = (ko ? `${active.length}개 감시 중` : `Monitoring ${active.length} providers`) + ' · ' + windowLabel + warning;
+    details.querySelector('span').textContent = [
+      (ko ? '감시 중 · ' : 'Monitoring · ') + list(active),
+      (ko ? '기록 폴더 확인 필요 · ' : 'Check log folders · ') + list(missing),
+      (ko ? '꺼짐 · ' : 'Disabled · ') + list(disabled),
+    ].join('\n');
+  }
+
   applyConfig(cfg, msg) {
+    if (msg?.coverage) {
+      this.coverage = msg.coverage;
+      this.activeMinutes = msg.activeMinutes;
+      this.renderCoverage();
+    }
     if (Number.isFinite(msg?.intervalMs)) {
       cfg.intervalMs = msg.intervalMs;
       this.el.interval.value = String(msg.intervalMs);

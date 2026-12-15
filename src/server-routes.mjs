@@ -99,8 +99,9 @@ async function postNotify(req, res, ctx) {
     return ctx.sendJson(res, 400, { error: err?.message ?? 'invalid notify options' });
   }
   if (got.body?.test === true) await ctx.notifier.sendTestNotification();
-  ctx.broadcastConfig();
-  ctx.sendJson(res, 200, { ok: true, ...ctx.notifier.status() });
+  const status = ctx.notifier.status();
+  ctx.broadcastConfig(status);
+  ctx.sendJson(res, 200, { ok: true, ...status });
 }
 
 async function postFlywheel(req, res, ctx) {

@@ -206,8 +206,8 @@ test('a question, a plan approval and a permission wait count as soon as the eve
   assert.equal(s.doc.title, '(1) Office Sim');
   assert.equal(s.chip().hidden, false);
   assert.equal(s.chip().children[1].textContent, 'Needs you 1');
-  assert.match(s.chip().attrs['aria-label'], /^1 character is waiting/);
-  assert.equal(s.chip().title, s.chip().attrs['aria-label']);
+  assert.equal(s.chip().attrs['aria-label'], 'Needs you 1');
+  assert.match(s.chip().title, /^1 character is waiting/);
 
   s.send('s2', { type: 'tool_start', ts: at(2), toolUseId: 'p1', tool: 'ExitPlanMode', summary: 'Plan approval' });
   s.send('s3', bash('b1', 2));
@@ -317,7 +317,7 @@ test('the chip cycles the selection through the waiting characters, floor by flo
   assert.equal(s.selected.length, before);
 });
 
-test('the LLM filter and the language are followed: a hidden character is not counted, the label is rewritten', async () => {
+test('local filters keep the global count, reveal hidden waits and translate the visible name', async () => {
   let hide = null;
   const s = setup({ visible: (a) => a.id !== hide });
   s.add('a');
@@ -328,13 +328,16 @@ test('the LLM filter and the language are followed: a hidden character is not co
   assert.equal(s.doc.title, '(2) Office Sim');
   hide = 'a'; // the filter changed: no event tells the module, the timer does
   s.timers[0][0]();
-  assert.equal(s.doc.title, '(1) Office Sim');
-  assert.equal(s.chip().children[1].textContent, 'Needs you 1');
+  assert.equal(s.doc.title, '(2) Office Sim');
+  assert.match(s.chip().children[1].textContent, /Needs you 2.*1 hidden/);
+  s.hud.revealAgent = a => { if (a.id === hide) hide = null; };
+  s.chip().click();
+  assert.equal(hide, null);
   s.hud.lang = 'ko';
   s.doc.langToggle.click();
-  assert.equal(s.chip().children[1].textContent, '확인 필요 1');
-  assert.match(s.chip().attrs['aria-label'], /1명/);
-  assert.equal(s.doc.title, '(1) Office Sim', 'the title is not translated');
+  assert.equal(s.chip().children[1].textContent, '확인 필요 2');
+  assert.equal(s.chip().attrs['aria-label'], '확인 필요 2');
+  assert.equal(s.doc.title, '(2) Office Sim', 'the title is not translated');
 });
 
 test('without a document, or without an office, nothing is installed', () => {

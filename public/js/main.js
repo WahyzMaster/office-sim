@@ -89,6 +89,7 @@ if (fleetMode) {
       hud.el.source.after(btn);
     }
     hud.applyConfig(cfg, msg); firstRun.onConfig(msg); scrubber?.applyConfig?.(msg);
+    hud.alerts?.applyStatus(msg.notify);
   };
   source.onReplay = (msg) => { hud.setReplay(msg); scrubber?.applyReplay?.(msg); };
   const wantObserve = new URLSearchParams(window.location.search).has('observe') || window.location.hash === '#observe';
@@ -114,6 +115,7 @@ const isLive = () => source instanceof LiveSource;
   installShareControls({ stage, hud });
   const extras = installAgentExtras({ stage, office, hud, THREE, isLive });
   const alerts = installSystemNotifications({ office, hud, isLive });
+  hud.alerts = alerts;
   if (fleetMode) Object.assign(hud.fleet, { alerts, extras });
   else installFlywheelPanel({ hud, source, isLive, labs });
   installSimMotives({ office, hud, extras, THREE });

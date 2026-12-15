@@ -226,9 +226,10 @@ test('POST /config validates, applies and broadcasts; /state and /healthz answer
     assert.equal((await postConfig(port, { intervalMs: 500 }, 'text/plain')).status, 415);
     const ok = await postConfig(port, { intervalMs: 500 });
     assert.equal(ok.status, 200);
-    assert.deepEqual(JSON.parse(ok.body), { type: 'config', intervalMs: 500, activeMinutes: 30 });
+    const expected = { type: 'config', intervalMs: 500, activeMinutes: 30, coverage: { active: ['claude-code'], missing: [] } };
+    assert.deepEqual(JSON.parse(ok.body), expected);
     const fr = await es.next(dataOf('config'));
-    assert.deepEqual(fr.data, { type: 'config', intervalMs: 500, activeMinutes: 30 });
+    assert.deepEqual(fr.data, expected);
     assert.ok(fr.id !== null);
     assert.equal(JSON.parse((await request(port, { path: '/config' })).body).intervalMs, 500);
     const state = JSON.parse((await request(port, { path: '/state' })).body);

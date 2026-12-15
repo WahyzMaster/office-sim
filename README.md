@@ -88,11 +88,19 @@ Several agents in several terminals means their state is spread over tabs: one i
 - **Streamer overlay and clips**: `?overlay=1` (or `#overlay`, or the `O` key) hides the panels and makes the canvas background transparent, or a chroma key with `?chroma=green`, `?chroma=blue` or `?chroma=ff00ff`, for OBS browser sources. The `5s Clip` button records a 5-second WebM clip (`Shift`+click saves a PNG snapshot).
 - **Korean and English**: the page starts in English unless your browser language is Korean, and the `KO / EN` button switches it at any time. Sound starts off.
 
+## Monitor all projects
+
+Open **Monitoring** to check the active providers, missing log folders and discovery window. **Needs you** and the title count all monitored waits, including agents hidden by your filters. Open **Activity Log** to pick a request. **Restore filter** returns to your previous view.
+
+For Local, use `office-sim --notify=ask,error` to hear about waits and errors. The alert button preserves your categories. A failed native command retries on the next alert. A permitted background tab can cover the failed alert. Check site permissions if alerts are blocked. A successful command cannot confirm that the OS displayed a banner.
+
 ## Fleet over Tailscale
 
 Use [Fleet setup](docs/FLEET.md) to enroll machines with `--fleet-config <file>`. Select **Fleet** in the local office on any enrolled viewer to see live agents, waits, project names, safe tool labels and estimated input/output tokens. Stale machines stay visible and drop out of totals after ten seconds. Only a dedicated read-only summary is shared. Keep port 4747 private.
 
-Choose **Tune** for appearance and capture controls. Select an agent to follow it, press **M** for a summary, or enable **Notify** for new waits in this tab. Respond on the source machine.
+Choose **Tune** for appearance and capture controls. Select an agent to follow it or press **M** for a summary. Respond on the source machine.
+
+On macOS and Windows, click **Fleet desktop alerts off** to turn on native alerts for new waits across all reporting machines and projects. They continue when the tab closes and reset when the viewer server restarts. Browser **Tab alerts** (**N**) work while the tab is hidden and reset on reload. Both options ignore view filters. [Compare alert options](docs/FLEET.md#wait-notifications).
 
 [Shared floors and badges](docs/FLEET.md#share-a-project-floor-and-identify-machines) let agents on different machines work on the same project floor. Matching names alone never combine projects.
 

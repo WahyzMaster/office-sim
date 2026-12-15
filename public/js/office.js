@@ -217,9 +217,12 @@ export class Office {
     // awaitsApproval: 사람이 권한 창에 답할 때까지 기다린 호출 (재생 모드만 미리 안다, CONTRACT 7). 내 자리에서 기다린다.
     const approval = !!ev.awaitsApproval && room !== 'desk';
     if (room === 'desk' || approval) {
-      const question = approval ? `${tr('승인 대기', 'Awaiting approval')} · ${`${label} ${summary}`.trim()}` : ev.question || ev.summary || tr('확인이 필요해요', 'Input needed');
+      const plan = ev.tool === 'ExitPlanMode' && ev.question === '이 계획대로 진행할까요?';
+      const question = approval ? `${tr('승인 대기', 'Awaiting approval')} · ${`${label} ${summary}`.trim()}`
+        : plan ? tr(ev.question, 'Proceed with this plan?') : ev.question || ev.summary || tr('확인이 필요해요', 'Input needed');
       const it = {
-        kind: 'ask', approval, room: 'desk', prefer: 0, question, options: approval ? [tr('허용', 'Allow'), tr('거절', 'Deny')] : ev.options || [],
+        kind: 'ask', approval, room: 'desk', prefer: 0, question,
+        options: approval ? [tr('허용', 'Allow'), tr('거절', 'Deny')] : plan ? [tr('승인', 'Approve'), tr('수정 요청', 'Request changes')] : ev.options || [],
         ids: [ev.toolUseId], open: 1, ts: ev.ts, activity: approval ? tr('승인 받으러 가는 중', 'Heading for approval') : tr('질문하러 가는 중', 'Heading to ask'),
       };
       a.pending.set(ev.toolUseId, it);

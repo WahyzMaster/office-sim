@@ -323,6 +323,7 @@ describe('System Notifications — Decision 3 Windows Terminal Focus & HTTP /api
       assert.equal(postRes.status, 200);
       const status1 = await postRes.json();
       assert.equal(status1.enabled, true);
+      assert.equal(status1.nativeOk, true);
       assert.equal(nativeCalls.length, 1);
 
       srv.store.push({
@@ -407,7 +408,10 @@ describe('System Notifications — Browser Fallback & HUD Toggle (public/js/syst
 
     keyListeners[0]({ key: 'n', target: {}, preventDefault() {} });
     assert.equal(ctrl.enabled, true);
-    assert.equal(fakeBtn.textContent, 'Notify On');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(fakeBtn.textContent, /Native/);
+    assert.equal(fakeBtn.attrs['aria-label'], fakeBtn.textContent);
+    assert.equal('categories' in posted.at(-1), false);
     assert.equal(JSON.parse(storeMap.get('office-sim:v1')).notify, true);
     assert.equal(posted.at(-1).enabled, true);
     assert.equal(posted.at(-1).test, true);

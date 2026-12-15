@@ -304,9 +304,7 @@ export function installSimMotives({
     if (!card) {
       card = doc.createElement('div');
       card.className = 'sim-insp-card';
-      const dl = insp.querySelector('dl');
-      if (dl) insp.insertBefore(card, dl);
-      else insp.appendChild(card);
+      insp.insertBefore(card, insp.querySelector('ol'));
     }
 
     if (!card._refs || !card.children?.length) {
