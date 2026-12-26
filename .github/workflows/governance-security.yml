@@ -1,0 +1,118 @@
+name: Governance & Security
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: governance-security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Inlined rather than calling WahyzMaster/wahyz-shared-workflows because office-sim is public
+# and GitHub Actions forbids public repos from calling reusable workflows in a private repo.
+jobs:
+  harness-surface:
+    name: Harness Surface Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Run harness surface gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'EOF'
+          import { existsSync, readFileSync } from 'node:fs';
+          const caps = {
+            'CLAUDE.md': [16000, 200],
+            'AGENTS.md': [8000, 120],
+            'GEMINI.md': [8000, 140],
+          };
+          const pinRe = /(?:(?:wahyzdad|wahyzmaster)\/)?wahyz_agent_profile#(v\d+\.\d+\.\d+)/gi;
+          const refRe = /^\s*profile_ref:\s*["']?(v\d+\.\d+\.\d+)["']?\s*$/m;
+          const pins = new Set();
+          let failed = false;
+          const mp = '.apm/machine-profiles/default.yml';
+          if (!existsSync(mp)) {
+            console.error(`[FAIL] Missing ${mp}`);
+            failed = true;
+          } else {
+            const txt = readFileSync(mp, 'utf8');
+            const m = txt.match(refRe);
+            if (!m) { console.error(`[FAIL] Missing profile_ref in ${mp}`); failed = true; }
+            else pins.add(m[1]);
+            for (const x of txt.matchAll(pinRe)) pins.add(x[1]);
+          }
+          let totalBytes = 0;
+          for (const [file, [maxB, maxL]] of Object.entries(caps)) {
+            if (!existsSync(file)) { console.error(`[FAIL] Missing ${file}`); failed = true; continue; }
+            const txt = readFileSync(file, 'utf8');
+            const bytes = Buffer.byteLength(txt, 'utf8');
+            const lines = txt.replace(/\r?\n$/, '').split(/\r?\n/).length;
+            totalBytes += bytes;
+            if (bytes > maxB || lines > maxL) {
+              console.error(`[FAIL] ${file}: ${bytes}B/${lines}L exceeds ${maxB}B/${maxL}L`);
+              failed = true;
+            }
+            for (const x of txt.matchAll(pinRe)) pins.add(x[1]);
+          }
+          if (totalBytes > 32000) {
+            console.error(`[FAIL] Combined root docs ${totalBytes}B exceeds 32000B`);
+            failed = true;
+          }
+          if (pins.size !== 1) {
+            console.error(`[FAIL] Expected 1 unified profile pin, got: ${[...pins].sort().join(', ') || '(none)'}`);
+            failed = true;
+          }
+          if (failed) process.exit(1);
+          console.log(`[OK] harness-surface passed (pin=${[...pins][0]}, totalBytes=${totalBytes})`);
+          EOF
+
+  security-scan:
+    name: Security & Secret Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan tracked files for secret patterns
+        shell: bash
+        run: |
+          set -euo pipefail
+          rc=0
+          git grep -nE '(AIza[0-9A-Za-z_-]{35}|sk-(proj-|ant-)[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{40,}|ntn_[0-9A-Za-z]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' -- . ':!.github/workflows/governance-security.yml' || rc=$?
+          if [[ "$rc" -eq 0 ]]; then
+            echo "::error::Potential committed secret detected."
+            exit 1
+          elif [[ "$rc" -ne 1 ]]; then
+            echo "::error::git grep failed (exit $rc)."
+            exit "$rc"
+          fi
+          echo "Secret pattern scan passed."
+
+      - name: Trivy vulnerability, misconfig, and secret scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: "."
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
