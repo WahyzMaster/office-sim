@@ -1,5 +1,7 @@
 # Set package.json and plugin/.claude-plugin/plugin.json in one PR.
-# dry_run=false publishes only on refs/heads/master with the rehearsed SHA and integrity.
+# dry_run=true rehearses read-only on any ref without hitting the npm-publish environment.
+# dry_run=false publishes only on refs/heads/master through the protected npm-publish environment
+# with the rehearsed SHA and integrity.
 name: Publish to npm
 
 on:
@@ -19,16 +21,15 @@ on:
         type: string
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: inputs.dry_run != false || github.ref == 'refs/heads/master'
+  dry-run:
+    if: inputs.dry_run != false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -43,17 +44,42 @@ jobs:
       - run: npm test
       - name: Pack and check release
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: 'true'
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_INTEGRITY: ${{ inputs.expected_integrity }}
+        run: |
+          npm pack --json > "$RUNNER_TEMP/pack.json"
+          node scripts/check-release.mjs "$RUNNER_TEMP/pack.json"
+
+  publish:
+    if: inputs.dry_run == false && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    environment: npm-publish
+    permissions:
+      contents: write
+      id-token: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm test
+      - name: Pack and check release
+        env:
+          DRY_RUN: 'false'
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           EXPECTED_INTEGRITY: ${{ inputs.expected_integrity }}
         run: |
           npm pack --json > "$RUNNER_TEMP/pack.json"
           node scripts/check-release.mjs "$RUNNER_TEMP/pack.json"
       - name: Publish package to npm
-        if: inputs.dry_run == false
         run: env -u NODE_AUTH_TOKEN -u NPM_CONFIG_USERCONFIG npm publish --provenance --access public "office-sim-$(node -p "require('./package.json').version").tgz"
       - name: Create GitHub Release
-        if: inputs.dry_run == false
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
